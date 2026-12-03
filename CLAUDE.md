@@ -108,7 +108,8 @@ Proyecto: web estática (Next.js + TypeScript) que compara datos sanitarios púb
   se detiene. Esas correcciones y las diferencias con el cambio de pacientes que publica el Ministerio (junio de 2026
   compara con la cifra de diciembre de 2025 sin rectificar: +43.750 frente a +43.519) van en `avisos`, que la web
   muestra como «Nota sobre los datos» (nuestras, distintas de las «Notas del Ministerio»).
-- `src/data/ipc.json` se genera con `python scripts/extraer_ipc.py` (API del INE, serie IPC251852).
+- `src/data/ipc.json` se genera con `python scripts/extraer_ipc.py` (API del INE, serie enlazada IPC290751, tabla 24077, base 2025;
+  la anterior IPC251852, base 2021, dejó de actualizarse en dic. 2025: dan las mismas subidas de precios).
 - `src/data/mapa-ccaa.json` se genera con `node scripts/proyectar_mapa.mjs` a partir de
   `datos-originales/es-atlas-0.6.0-autonomous_regions.json` (IGN vía es-atlas, CC BY 4.0).
 - Avisos de calidad: `src/lib/avisos.ts` detecta en cada compilación las variaciones inusuales de las series de
@@ -118,6 +119,11 @@ Proyecto: web estática (Next.js + TypeScript) que compara datos sanitarios púb
 - `extraer_egsp.py` comprueba que la población implícita no salta; `extraer_sisle.py` guarda la versión del PDF
   (`versiones`: fichero, rectificado, fecha) y sus notas al pie (`notas_pdf`). `tests/calidad.test.ts` revisa la coherencia.
 - Los ficheros de `datos-originales/` no se suben a git (solo local).
+- Vigilante de fuentes: `scripts/vigilar_fuentes.py` (lo ejecuta cada lunes `.github/workflows/vigilante.yml`) compara
+  lo que publican las fuentes con lo que tiene `src/data` y abre un issue (etiqueta `vigilante`) por novedad, fuente
+  caída o recordatorio (enero y julio, fuentes manuales). No cambia datos. Al cargar una edición nueva de la EGSP,
+  actualizar `FECHA_EGSP` en el script (fecha del Excel en el servidor) y, a la vez, la población protegida y el
+  bloque «Contexto» (mismo año que el gasto). Prueba en local: `python scripts/vigilar_fuentes.py --simular-desfase`.
 - Valores provisionales de la fuente: `"provisional": true` en la fila.
 - Medias entre CCAA: simples salvo que se indique lo contrario. Si se añade media ponderada, usar población INE.
 - Formato de `valores.json`: largo (`indicador`, `ccaa`, `anio`, `valor`), ids de CCAA según `src/data/ccaa.json`.

@@ -167,13 +167,20 @@ En [iCMBD](https://icmbd.sanidad.gob.es/), elige «Hospitalizaciones potencialme
 El script descarga los originales que falten a `datos-originales/`. Conserva los huecos de vacunación y verifica las cifras
 nacionales de referencia y la coherencia de las categorías de respuesta de la encuesta.
 
+## Saber cuándo hay datos nuevos
+
+Cada lunes, GitHub Actions ejecuta `python scripts/vigilar_fuentes.py --issues` (`.github/workflows/vigilante.yml`):
+comprueba las páginas y API oficiales y abre un issue con la etiqueta `vigilante` si alguna fuente publica datos más
+recientes que los de la web, si no se pudo leer o, en enero y julio, para recordar las fuentes de revisión manual.
+No cambia la web. En local, `python scripts/vigilar_fuentes.py` muestra el informe en pantalla.
+
 ## Actualizar el IPC (inflación)
 
 ```bash
 python scripts/extraer_ipc.py
 ```
 
-Descarga la serie IPC251852 del INE (índice general nacional, base 2021), guarda la respuesta en
+Descarga la serie IPC290751 del INE (índice general nacional enlazado desde 1961, base 2025; tabla 24077), guarda la respuesta en
 `datos-originales/` y escribe la media de cada año completo en `src/data/ipc.json`.
 
 ## Regenerar el mapa
