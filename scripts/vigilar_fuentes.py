@@ -293,7 +293,6 @@ def inclasns_reingresos(desfase: int) -> tuple[str, str] | None:
 FUENTES = [
     Fuente("Listas de espera (SISLE)", "listas-espera.json", sisle),
     Fuente("Gasto (EGSP)", "valores.json", egsp),
-    Fuente("Liquidaciones de Hacienda", "poblacion-equivalente.json", liquidaciones),
     Fuente("Hospitales (SIAE)", "recursos.json", siae),
     Fuente("Atención primaria (SIAP)", "recursos.json", siap),
     Fuente("Barómetro Sanitario", "barometro.json", barometro),
@@ -307,6 +306,10 @@ FUENTES = [
 
 # Fuentes sin forma fiable de detectar novedades: se recuerdan en enero y julio.
 RECORDATORIOS = [
+    # La web de Hacienda no responde desde los servidores de GitHub (tiempo agotado en dos ejecuciones, con 3 intentos);
+    # en local sí. La función liquidaciones() se conserva para comprobarlo a mano: python scripts/vigilar_fuentes.py --hacienda
+    ("Población protegida (liquidaciones de Hacienda)", "anexos de la liquidación del sistema de financiación "
+     "(`anexos-liquidacion-AAAA.pdf`); la web llega a {ppe}. En local: `python scripts/vigilar_fuentes.py --hacienda`."),
     ("Hospitalizaciones evitables (ICMBD)", "exportación manual desde https://icmbd.sanidad.gob.es (PQI 92 por comunidad); "
      "la web llega a {pqi}."),
     ("Atención primaria (SIAP)", "los cubos del Portal Estadístico pueden traer un año nuevo antes que el resumen en PDF; "
@@ -320,6 +323,7 @@ RECORDATORIOS = [
 def texto_recordatorio() -> str:
     valores = {
         "pqi": leer("hospitalizaciones-evitables.json")["anios"][-1],
+        "ppe": ultimo_anio_ppe(),
         "siap": ultimo_anio_recursos("ap_"),
         "retrib": leer("retribuciones.json")["fecha"],
         "ingesa": leer("ingesa.json")["anio"],
@@ -380,6 +384,7 @@ def main() -> int:
     p.add_argument("--issues", action="store_true", help="abrir issues en GitHub (necesita GITHUB_TOKEN y GITHUB_REPOSITORY)")
     p.add_argument("--simular-desfase", action="store_true", help="prueba: fingir que la web va un periodo por detrás")
     p.add_argument("--hoy", help="fecha AAAA-MM-DD (para probar los recordatorios)")
+    p.add_argument("--hacienda", action="store_true", help="comprobar también Hacienda (no responde desde GitHub)")
     a = p.parse_args()
     desfase = 1 if a.simular_desfase else 0
     if a.issues and desfase:
@@ -387,7 +392,8 @@ def main() -> int:
     hoy = dt.date.fromisoformat(a.hoy) if a.hoy else dt.date.today()
 
     novedades, fallos = [], []
-    for f in FUENTES:
+    fuentes = FUENTES + ([Fuente("Liquidaciones de Hacienda", "poblacion-equivalente.json", liquidaciones)] if a.hacienda else [])
+    for f in fuentes:
         try:
             r = f.comprobar(desfase)
         except Exception as e:  # una fuente caída no debe impedir comprobar las demás
@@ -416,7 +422,7 @@ def main() -> int:
                         "La última comprobación no pudo leer estas fuentes (puede ser un fallo pasajero de la web oficial o "
                         "un cambio de dirección o de formato):\n\n" + "\n".join(f"- **{n}**: {e}" for n, e in fallos), abiertos)
 
-    print(f"\n{len(novedades)} novedades, {len(fallos)} fuentes sin comprobar, {len(FUENTES) - len(novedades) - len(fallos)} al día.")
+    print(f"\n{len(novedades)} novedades, {len(fallos)} fuentes sin comprobar, {len(fuentes) - len(novedades) - len(fallos)} al día.")
     return 0
 
 
