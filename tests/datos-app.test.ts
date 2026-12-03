@@ -178,13 +178,13 @@ describe("datos de la interfaz", () => {
     for (const { id } of d.ccaa) expect(i.serie[id]).toHaveLength(i.anios.length);
   });
 
-  it("los totales de espera cubren los nueve cortes semestrales para las 17 comunidades", () => {
+  it("los totales de espera cubren los diez cortes semestrales para las 17 comunidades", () => {
     expect(d.cortes.map((c) => c.id)).toEqual([
-      "2021-12", "2022-06", "2022-12", "2023-06", "2023-12", "2024-06", "2024-12", "2025-06", "2025-12",
+      "2021-12", "2022-06", "2022-12", "2023-06", "2023-12", "2024-06", "2024-12", "2025-06", "2025-12", "2026-06",
     ]);
     for (const ind of d.inds.filter((i) => i.grupo === "espera")) {
       for (const { id } of d.ccaa) {
-        expect(ind.serie[id]).toHaveLength(9);
+        expect(ind.serie[id]).toHaveLength(10);
         expect(ind.serie[id].every((v) => typeof v === "number")).toBe(true);
       }
     }
@@ -200,8 +200,12 @@ describe("datos de la interfaz", () => {
     expect(d.cortes.find((c) => c.id === "2023-06")?.espana).toEqual({
       quirurgica: { dias: 112, tasa: 17.55 }, consultas: null,
     });
-    expect(d.cortes.at(-1)?.espana).toEqual({
+    expect(d.cortes.find((c) => c.id === "2025-12")?.espana).toEqual({
       quirurgica: { dias: 122, tasa: 17.70 }, consultas: { dias: 102, tasa: 84.42 },
+    });
+    // LISTAS_PUBLICACION_jun2026.pdf, págs. 8 y 15
+    expect(d.cortes.at(-1)?.espana).toEqual({
+      quirurgica: { dias: 124, tasa: 18.47 }, consultas: { dias: 97, tasa: 88.27 },
     });
   });
 
@@ -225,8 +229,9 @@ describe("datos de la interfaz", () => {
     if (!q || q.grupo !== "espera") throw new Error("falta q_dias");
     expect(d.detalle.quirurgica.v.total.dias).toEqual(q.serie);
     expect(d.detalle.procesos.campos.some((c) => c.id === "catarata")).toBe(true);
-    // pacientes en espera (tarjeta «Pacientes en espera» y columna de la tabla): Andalucía, quirúrgica, dic. 2025
-    expect(d.detalle.quirurgica.v.total.pacientes.AN.at(-1)).toBe(199950);
+    // pacientes en espera (tarjeta «Pacientes en espera» y columna de la tabla): Andalucía, quirúrgica, dic. 2025 y jun. 2026
+    expect(d.detalle.quirurgica.v.total.pacientes.AN.at(-2)).toBe(199950);
+    expect(d.detalle.quirurgica.v.total.pacientes.AN.at(-1)).toBe(196601);
     expect(Object.keys(d.detalle.quirurgica.v.total.pacientes)).toEqual(expect.arrayContaining(["CE", "ML"]));
     expect(Object.keys(d.detalle.consultas.v.traumatologia.dias).length).toBeGreaterThanOrEqual(17);
   });

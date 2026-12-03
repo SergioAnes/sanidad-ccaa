@@ -76,6 +76,32 @@ describe("listas de espera", () => {
       expect(v?.fichero).toMatch(/\.pdf$/);
     }
   });
+
+  it("junio de 2026: las filas con el rótulo desplazado se asignan según el informe nacional", () => {
+    const v = (tipo: string, medida: string, ccaa: string) =>
+      listas.valores.find((x) => x.corte === "2026-06" && x.tipo === tipo && x.campo === "total" && x.medida === medida && x.ccaa === ccaa)?.valor;
+    // LISTAS_PUBLICACION_jun2026.pdf, pág. 15: Castilla y León 86,4 % y Castilla-La Mancha 54,2 %
+    expect(v("consultas", "pct_largo", "CL")).toBe(86.4);
+    expect(v("consultas", "pct_largo", "CM")).toBe(54.2);
+    expect(v("consultas", "pct_largo", "CB")).toBe(34.3);
+    // Castilla-La Mancha no publica Dermatología en ninguna tabla del corte
+    expect(listas.valores.some((x) => x.corte === "2026-06" && x.tipo === "consultas" && x.campo === "dermatologia" && x.ccaa === "CM")).toBe(false);
+    const avisos = (listas as { avisos?: { corte: string; tipo: string; medida?: string; ccaa?: string[] }[] }).avisos ?? [];
+    expect(avisos.filter((a) => a.corte === "2026-06" && a.medida === "pct_largo").map((a) => a.ccaa)).toEqual([["CL", "CM"]]);
+  });
+
+  it("junio de 2026: avisa de que el Ministerio compara con la cifra de diciembre de 2025 sin rectificar", () => {
+    const total = (corte: string) => listas.valores
+      .filter((x) => x.corte === corte && x.tipo === "quirurgica" && x.campo === "total" && x.medida === "pacientes")
+      .reduce((s, x) => s + x.valor, 0);
+    expect(total("2026-06")).toBe(897259);
+    expect(total("2026-06") - total("2025-12")).toBe(43519);
+    const avisos = (listas as { avisos?: { corte: string; texto: string }[] }).avisos ?? [];
+    const texto = avisos.find((a) => a.corte === "2026-06" && a.texto.includes("43.750"))?.texto ?? "";
+    expect(texto).toContain("853.509");
+    expect(texto).toContain("853.740");
+    expect(texto).toContain("+43.519");
+  });
 });
 
 describe("población protegida equivalente y gasto ajustado por edad", () => {

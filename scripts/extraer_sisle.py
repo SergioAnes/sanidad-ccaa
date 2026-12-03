@@ -17,7 +17,14 @@ y % de pacientes que superan 6 meses (quirúrgica) o 60 días (consultas).
 Comprobaciones:
   - cada tabla tiene las 19 filas (17 CCAA + Ceuta + Melilla) en el orden esperado;
   - en las tablas de pacientes, la suma de especialidades = columna TOTAL;
-  - la población implícita (pacientes / tasa) es coherente entre bloques.
+  - la población implícita (pacientes / tasa) es coherente entre bloques;
+  - el total quirúrgico = el del informe nacional del corte (LISTAS_PUBLICACION_*.pdf, se busca solo).
+
+Erratas: si en una tabla los rótulos de unas filas son los de la fila anterior (junio de 2026, pág. 8),
+las filas se asignan por posición SOLO si la tabla resumen por comunidad del informe nacional lo confirma;
+si no, el script se detiene. Cada corrección queda en "avisos" (notas de la web, no del Ministerio), igual
+que las diferencias entre el cambio de pacientes que publica el informe nacional y el que dan los datos
+vigentes (p. ej., si el Ministerio compara con una cifra que después rectificó).
 """
 
 from __future__ import annotations
@@ -111,16 +118,40 @@ def valor(t: str) -> float | None:
 
 SALTO = "\n"  # pdfplumber separa con saltos de línea los valores de una columna
 
+# Nombres con los que algunos informes rotulan una fila (junio de 2026, consultas: «LA RIOJA»).
+OTROS_NOMBRES = {"LA RIOJA": "RIOJA"}
 
-def tablas_pagina(pagina) -> list[list[list[str]]]:
+
+def filas_desplazadas(nombres: list[str]) -> list[int]:
+    """Posiciones de las filas cuyo rótulo es el de la fila anterior (errata del PDF: los valores
+    siguen en el orden habitual y solo se desplazan los nombres). Vacío si los rótulos no
+    responden a ese patrón."""
+    esperado = [n for n, _ in FILAS]
+    malas = [k for k, (n, e) in enumerate(zip(nombres, esperado)) if n != e]
+    if not malas or len(nombres) != len(esperado):
+        return []
+    if malas != list(range(malas[0], malas[-1] + 1)) or any(nombres[k] != esperado[k - 1] for k in malas):
+        return []
+    return malas
+
+
+# Erratas de rótulos corregidas por posición: (corte, tipo, medida, ccaa). Se comprueban con el informe nacional.
+ERRATAS: list[dict] = []
+
+
+def tablas_pagina(pagina, corte: str = "", tipo: str = "", medidas: list[str] | None = None) -> list[list[list[str]]]:
     """Devuelve, por cada tabla de la página, sus columnas de valores (19 filas cada una) en orden."""
     out = []
-    for t in pagina.extract_tables():
+    for n_tabla, t in enumerate(pagina.extract_tables()):
         i = next(k for k, r in enumerate(t) if r[0] and r[0].count(SALTO) == len(FILAS) - 1)
         fila = t[i]
-        nombres = [norm(n) for n in fila[0].split(SALTO)]
+        nombres = [OTROS_NOMBRES.get(norm(n), norm(n)) for n in fila[0].split(SALTO)]
         if nombres != [n for n, _ in FILAS]:
-            raise SystemExit(f"Filas inesperadas en pág. {pagina.page_number}: {nombres}")
+            malas = filas_desplazadas(nombres)
+            if not malas or not medidas:
+                raise SystemExit(f"Filas inesperadas en pág. {pagina.page_number}: {nombres}")
+            ERRATAS.append({"corte": corte, "tipo": tipo, "medida": medidas[n_tabla], "pagina": pagina.page_number,
+                            "ccaa": [FILAS[k][1] for k in malas]})
         cols = []
         for j, celda in enumerate(fila[1:], start=1):
             if not celda:
@@ -174,30 +205,108 @@ RESUMENES = {
     "2023-06": "jun2023", "2023-12": "dic2023", "2024-06": "jun2024", "2024-12": "dic2024",
 }
 
-# Totales de las tablas territoriales de los informes nacionales de 2025.
-# Junio: LISTAS_PUBLICACION_jun25.pdf. Diciembre: LISTAS_PUBLICACION_Dic_2025_rectificado.pdf.
-# Por orden: pacientes, tasa, días de cirugía y, para consultas, tasa y días.
-TOTALES_NACIONALES_2025 = {
-    "2025-06": (832_728, 17.35, 119, 81.37, 96),
-    "2025-12": (853_740, 17.70, 122, 84.42, 102),
+def fecha_pdf(pdf) -> str:
+    fecha = (pdf.metadata or {}).get("ModDate") or (pdf.metadata or {}).get("CreationDate") or ""
+    m = re.match(r"D:(\d{4})(\d{2})(\d{2})", fecha)
+    return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else ""
+
+
+def informes_nacionales(carpeta: Path) -> dict[str, Path]:
+    """Informe resumen del SNS (LISTAS_PUBLICACION_*.pdf) de cada corte. Si hay varias versiones
+    del mismo corte, la rectificada y, entre iguales, la de fecha más reciente."""
+    elegidos: dict[str, tuple[tuple[bool, str], Path]] = {}
+    for ruta in sorted(carpeta.glob("LISTAS_PUBLICACION_*.pdf")):
+        with pdfplumber.open(ruta) as pdf:
+            corte, prioridad = corte_de(pdf), ("rectific" in ruta.name.lower(), fecha_pdf(pdf))
+        anterior = elegidos.get(corte)
+        if anterior and anterior[0] == prioridad:
+            raise SystemExit(f"No se puede determinar qué informe nacional de {corte} es el más reciente")
+        if anterior is None or prioridad > anterior[0]:
+            elegidos[corte] = (prioridad, ruta)
+    return {corte: ruta for corte, (_, ruta) in elegidos.items()}
+
+
+NOMBRES_NACIONAL = {
+    "ANDALUCIA": "AN", "ARAGON": "AR", "PDO DE ASTURIAS": "AS", "ILLES BALEARES": "IB", "BALEARES": "IB",
+    "CANARIAS": "CN", "CANTABRIA": "CB", "CASTILLA Y LEON": "CL", "CASTILLA-LA MANCHA": "CM", "CATALUNA": "CT",
+    "COMUNITAT VALENCIANA": "VC", "COMUNIDAD VALENCIANA": "VC", "EXTREMADURA": "EX", "GALICIA": "GA",
+    "COMUNIDAD DE MADRID": "MD", "MADRID": "MD", "REGION DE MURCIA": "MC", "MURCIA": "MC",
+    "C. FORAL DE NAVARRA": "NC", "PAIS VASCO": "PV", "LA RIOJA": "RI", "RIOJA": "RI", "CEUTA": "CE", "MELILLA": "ML",
 }
 
 
-def totales_sns(corte: str, carpeta: Path, filas: list[dict], rectificado: bool) -> dict | None:
-    if corte in RESUMENES:
-        ruta = carpeta / f"LISTAS_PUBLICACION_{RESUMENES[corte]}.pdf"
-        with pdfplumber.open(ruta) as pdf:
-            q = re.search(r"^TOTAL +([\d.]+) +([\d,]+) +[\d,]+ +(\d+)$", norm(pdf.pages[7].extract_text()), re.M)
-            c = re.search(r"^TOTAL +(\d+,\d+) +(\d+) +\d+,\d+(?:\*| +\*)? *$",
-                          "\n".join(norm(p.extract_text()) for p in pdf.pages[13:16]), re.M)
-        if not q or not c:
-            raise SystemExit(f"Faltan los totales nacionales en {ruta.name}")
-        pacientes, tasa_q, dias_q = map(valor, q.groups())
-        tasa_c, dias_c = map(valor, c.groups())
-    elif corte in TOTALES_NACIONALES_2025 and (corte != "2025-12" or rectificado):
-        pacientes, tasa_q, dias_q, tasa_c, dias_c = TOTALES_NACIONALES_2025[corte]
-    else:
+def filas_consultas_nacional(pdf) -> dict[str, tuple[float, float, float]]:
+    """Tabla «Indicadores globales por comunidad autónoma» de consultas: tasa, días y % de más de 60 días.
+    Las filas se reconocen por el nombre; si un nombre sale dos veces (errata), no se usa."""
+    filas: dict[str, list[tuple[float, float, float]]] = {}
+    for pagina in pdf.pages[13:16]:
+        texto = norm(pagina.extract_text() or "")
+        if "60" not in texto or "CONSULTAS" not in texto:
+            continue
+        for m in re.finditer(r"^([A-Z][A-Z .\-]+?) (\d+,\d+) (\d+) (\d+,\d+)\b", texto, re.M):
+            ccaa = NOMBRES_NACIONAL.get(m.group(1).strip())
+            if ccaa:
+                filas.setdefault(ccaa, []).append(tuple(valor(g) for g in m.groups()[1:]))
+        if len(filas) == len(FILAS):
+            break
+    return {ccaa: v[0] for ccaa, v in filas.items() if len(v) == 1}
+
+
+def comprobar_erratas(corte: str, ruta: Path | None, filas: list[dict]) -> list[dict]:
+    """Confirma con el informe nacional las filas asignadas por posición. Si no se puede, se detiene."""
+    erratas = [e for e in ERRATAS if e["corte"] == corte]
+    if not erratas:
+        return []
+    if ruta is None:
+        raise SystemExit(f"{corte}: hay filas con el rótulo desplazado y falta el informe nacional para comprobarlas")
+    idx = {(f["tipo"], f["campo"], f["medida"], f["ccaa"]): f["valor"] for f in filas}
+    with pdfplumber.open(ruta) as pdf:
+        nacional = filas_consultas_nacional(pdf)
+    for e in erratas:
+        if e["tipo"] != "consultas" or e["medida"] not in ("tasa", "dias", "pct_largo"):
+            raise SystemExit(f"{corte}: errata de rótulos en pág. {e['pagina']} sin tabla nacional con la que comprobarla")
+        pos = ("tasa", "dias", "pct_largo").index(e["medida"])
+        for ccaa in e["ccaa"]:
+            if ccaa not in nacional or nacional[ccaa][pos] != idx.get(("consultas", "total", e["medida"], ccaa)):
+                raise SystemExit(f"{corte}: el informe nacional no confirma la fila de {ccaa} (pág. {e['pagina']})")
+        print(f"  {corte}: rótulos desplazados en pág. {e['pagina']} ({', '.join(e['ccaa'])}), confirmados con {ruta.name}")
+    return erratas
+
+
+def diferencias_nacionales(corte: str, ruta: Path) -> dict[str, float]:
+    """Cambio de pacientes quirúrgicos que publica el informe nacional (pág. 3) frente a otros cortes."""
+    with pdfplumber.open(ruta) as pdf:
+        texto = norm(pdf.pages[2].extract_text() or "")
+    cab = next((l for l in texto.splitlines() if "ESTRUCTURAL" in l), "")
+    # La cabecera trae las fechas de pacientes y, después, las de días: las dos primeras son las de pacientes.
+    fechas = [f"{a}-{MESES[m.lower()]}" for m, a in re.findall(r"(JUNIO|DICIEMBRE) (\d{4})", cab)][:2]
+    t = re.search(r"^TOTAL ([\d.]+) (-?[\d.]+) (-?[\d.]+) ", texto, re.M)
+    if len(fechas) != 2 or not t:
+        return {}
+    return dict(zip(fechas, (valor(t.group(2)), valor(t.group(3)))))
+
+
+def miles(n: float) -> str:
+    return f"{int(n):,}".replace(",", ".")
+
+
+def nombre_corte(corte: str) -> str:
+    anio, mes = corte.split("-")
+    return f"{'30 de junio' if mes == '06' else '31 de diciembre'} de {anio}"
+
+
+def totales_sns(corte: str, ruta: Path | None, filas: list[dict]) -> dict | None:
+    if ruta is None:
         return None
+    with pdfplumber.open(ruta) as pdf:
+        # Pacientes, tasa, [nº con más de 6 meses: solo algunos informes], % más de 6 meses, días.
+        q = re.search(r"^TOTAL +([\d.]+) +([\d,]+) +(?:[\d.]+ +)?[\d,]+ +(\d+)$", norm(pdf.pages[7].extract_text()), re.M)
+        c = re.search(r"^TOTAL +(\d+,\d+) +(\d+) +\d+,\d+(?:\*| +\*)? *$",
+                      "\n".join(norm(p.extract_text()) for p in pdf.pages[13:16]), re.M)
+    if not q or not c:
+        raise SystemExit(f"Faltan los totales nacionales en {ruta.name}")
+    pacientes, tasa_q, dias_q = map(valor, q.groups())
+    tasa_c, dias_c = map(valor, c.groups())
 
     suma_q = sum(f["valor"] for f in filas if (f["tipo"], f["campo"], f["medida"]) == ("quirurgica", "total", "pacientes"))
     if suma_q != pacientes:
@@ -240,7 +349,7 @@ def extraer(ruta: Path) -> tuple[str, list[dict]]:
                     ids = ["total", *ids[:-1]]
                 tablas = tablas_historicas(pdf.pages[num - 1], ids)
             else:
-                tablas = tablas_pagina(pdf.pages[num - 1])
+                tablas = tablas_pagina(pdf.pages[num - 1], corte, tipo, medidas)
             if len(tablas) != 2:
                 raise SystemExit(f"Pág. {num}: se esperaban 2 tablas y hay {len(tablas)}")
             for medida, cols in zip(medidas, tablas):
@@ -339,20 +448,57 @@ def main() -> None:
         if anterior is None or prioridad > anterior[0]:
             informes[corte] = (prioridad, r, version, notas)
     cortes = sorted(informes)
-    versiones, notas_pdf, nacionales = {}, [], {}
+    carpetas = {informes[c][1].parent for c in cortes}
+    pdf_nacional = {k: v for carpeta in carpetas for k, v in informes_nacionales(carpeta).items()}
+    nombres = {c["id"]: c["nombre"] for c in json.loads((RAIZ / "src" / "data" / "ccaa.json").read_text(encoding="utf-8"))}
+    versiones, notas_pdf, nacionales, avisos = {}, [], {}, []
     for corte in cortes:
         _, r, version, notas = informes[corte]
         corte, f = extraer(r)
         if corte in RESUMENES:
             version["resumen"] = f"LISTAS_PUBLICACION_{RESUMENES[corte]}.pdf"
+        ruta_nac = pdf_nacional.get(corte)
+        if ruta_nac is not None:
+            version["nacional"] = ruta_nac.name
         versiones[corte] = version
-        nacional = totales_sns(corte, r.parent, f, version["rectificado"])
+        nacional = totales_sns(corte, ruta_nac, f)
         if nacional is not None:
             nacionales[corte] = nacional
+        for e in comprobar_erratas(corte, ruta_nac, f):
+            quien = " y ".join(nombres[c] for c in e["ccaa"])
+            tabla = {"tasa": "pacientes por 1.000 habitantes", "dias": "tiempo medio de espera",
+                     "pct_largo": "porcentaje de pacientes que esperan más de 60 días"}[e["medida"]]
+            avisos.append({"corte": corte, "tipo": e["tipo"], "medida": e["medida"], "ccaa": e["ccaa"], "texto":
+                f"En el informe por comunidades a {nombre_corte(corte)} (pág. {e['pagina']}, {tabla}), las filas de {quien} "
+                f"aparecen con el nombre de la fila anterior. Se asignan según la tabla resumen por comunidad del informe "
+                f"nacional del mismo corte ({ruta_nac.name})."})
         notas_pdf += [{"corte": corte, "texto": t} for t in notas]
         filas += f
         print(f"{r.name}: corte {corte}, {len(f)} valores")
     comprobar(filas)
+
+    # Cambio de pacientes quirúrgicos que publica cada informe nacional frente a los cortes de referencia.
+    total_q = {c: sum(f["valor"] for f in filas if f["corte"] == c and f["tipo"] == "quirurgica"
+                      and f["campo"] == "total" and f["medida"] == "pacientes") for c in cortes}
+    for corte in cortes:
+        if corte not in pdf_nacional or corte in RESUMENES:
+            continue
+        for ref, dif in diferencias_nacionales(corte, pdf_nacional[corte]).items():
+            if ref not in total_q:
+                continue
+            propio = total_q[corte] - total_q[ref]
+            if propio == dif:
+                continue
+            v = versiones[ref]
+            rect = (f", rectificada por el Ministerio ({v['fecha_pdf'].split('-')[2]}/{v['fecha_pdf'].split('-')[1]}/{v['fecha_pdf'].split('-')[0]}),"
+                    if v["rectificado"] and v["fecha_pdf"] else "")
+            signo = lambda n: ("+" if n > 0 else "−" if n < 0 else "") + miles(abs(n))
+            avisos.append({"corte": corte, "tipo": "quirurgica", "campo": "total", "texto":
+                f"El informe nacional a {nombre_corte(corte)} calcula el cambio de pacientes en lista de espera quirúrgica "
+                f"respecto al {nombre_corte(ref)} ({signo(dif)}) sobre una cifra de {miles(total_q[corte] - dif)} pacientes en esa fecha. "
+                f"La cifra vigente de ese corte{rect} es {miles(total_q[ref])}; con ella, el cambio en el conjunto del SNS (con Ceuta "
+                f"y Melilla) es de {signo(propio)}. La web usa la cifra vigente."})
+            print(f"  {corte}: el informe nacional da {dif:+.0f} frente a {ref}; con los datos vigentes, {propio:+.0f}")
 
     orden_t = {t["id"]: i for i, t in enumerate(TIPOS)}
     orden_m = {m["id"]: i for i, m in enumerate(MEDIDAS)}
@@ -364,6 +510,8 @@ def main() -> None:
         "versiones": versiones,
         "totales_sns": nacionales,
         "notas_pdf": notas_pdf,
+        # Notas de la web (no del Ministerio): erratas corregidas con el informe nacional y diferencias de cálculo.
+        "avisos": avisos,
         "tipos": TIPOS,
         "medidas": MEDIDAS,
     }

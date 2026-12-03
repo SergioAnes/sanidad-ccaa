@@ -1240,10 +1240,15 @@ export function iniciar(DATA: DatosApp): void {
       ? (S.vistaE === "evolucion" ? CORTES : S.modo === "cambio" ? CORTES.slice(S.desde, anio + 1) : [CORTES[anio]])
       : [];
     const notasSISLE = cortesConNotas.flatMap((c) => c.notas.map((texto) => ({ fecha: c.fecha, texto })));
+    // Notas de la web sobre un corte (erratas corregidas con el informe nacional, diferencias de cálculo): no son del Ministerio.
+    const notasWeb = cortesConNotas.flatMap((c) => c.avisos
+      .filter((a) => a.tipo === ind.tipo && (!a.medida || a.medida === ind.medida) && (!a.campo || a.campo === (ind.campo || "total")))
+      .map((a) => ({ fecha: c.fecha, texto: a.texto })));
     const consulta2023 = ind.tipo === "consultas" && cortesConNotas.some((c) => c.id === "2023-06");
     const cambioDefinicion = ind.id.split("@")[0] === "c_pct";
     const cuenta = [
       notasSISLE.length || consulta2023 || cambioDefinicion ? "notas SISLE" : "",
+      notasWeb.length ? `${notasWeb.length} ${notasWeb.length === 1 ? "nota" : "notas"} sobre los datos` : "",
       notasAnio.length ? `${notasAnio.length} ${notasAnio.length === 1 ? "nota" : "notas"} del Ministerio` : "",
       avisosV.length ? `${avisosV.length} ${avisosV.length === 1 ? "variación inusual" : "variaciones inusuales"}` : "",
       ccEnt.length ? "cambios en las entidades" : "",
@@ -1252,6 +1257,7 @@ export function iniciar(DATA: DatosApp): void {
       (cambioDefinicion ? '<p>Hasta junio de 2024 el indicador se refería a pacientes con cita asignada. Desde diciembre de 2024 se incluyen pacientes sin cita que ya superaban 60 días en el registro. El cambio entre ambas definiciones no se calcula. <a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/docs/Datos_ccaa_dic2024.pdf#page=8">Informe de diciembre de 2024</a>.</p>' : "") +
       (consulta2023 ? '<p>En junio de 2023, el informe de consultas repite los recuentos, tiempos medios y porcentajes de diciembre de 2022, aunque publica tasas distintas. Se muestran las cifras de la fuente y se omiten los cambios que usan ese corte. <a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/ListaEsperaInfAntCCAA.htm">Informes del Ministerio</a>.</p>' : "") +
       notasSISLE.map((n) => `<p><b>Nota del Ministerio (${n.fecha}):</b> ${esc(n.texto)}</p>`).join("") +
+      notasWeb.map((n) => `<p><b>Nota sobre los datos (${n.fecha}):</b> ${esc(n.texto)} <a href="#metodo-espera">Más información</a>.</p>`).join("") +
       notasAnio.map((n) => `<p><b>Nota del Ministerio (${esc(NOMBRE[n.ccaa])}, ${n.anio}):</b> ${esc(n.texto)}</p>`).join("") +
       (avisosV.length ? `<p><b>${S.modo === "cambio" ? `Variaciones inusuales entre ${S.desde} y ${anio} que influyen en el crecimiento` : `Variación inusual en ${anio}`}:</b></p><ul>${avisosV.map((a) => `<li>${esc(textoAviso(a))}</li>`).join("")}</ul><p><a href="#metodo-calidad">Cómo las detectamos</a>.</p>` : "") +
       (ccEnt.length ? `<p><b>Entre ${S.desde} y ${anio} cambió la lista de entidades que cuenta la estadística</b> en ${ccEnt.map((k) => esc(NOMBRE[k])).join(", ")}. ${esc(AVISO_ENTIDADES)} Detalle en la ficha de cada comunidad. <a href="#metodo-entidades">Más información</a>.</p>` : "") +
@@ -2716,7 +2722,7 @@ export function iniciar(DATA: DatosApp): void {
     $("#c-notas").innerHTML = !cuentaC.length ? "" : plegable("ficha", `Notas sobre estas cifras: ${cuentaC.join(" · ")}`, (nts.length ? `<b>Notas del Ministerio sobre la serie de gasto de ${esc(NOMBRE[id])}:</b><ul>${nts.map((n) => `<li><b>${n.anio}.</b> ${esc(n.texto)}</li>`).join("")}</ul>` : "") +
       (avs.length ? `<b>Variaciones inusuales sin explicación oficial:</b><ul>${avs.map((a) => `<li><b>${esc(IND[a.indicador].corto)}, ${a.anio}.</b> ${esc(textoAviso(a, false))}</li>`).join("")}</ul><a href="#metodo-calidad">Cómo las detectamos</a>` : "") +
       (ents.length ? `<p><b>Entidades que cuenta la estadística en ${esc(NOMBRE[id])}.</b> La estadística suma el gasto de las entidades públicas que gestionan la sanidad de cada comunidad, y esa lista cambia con los años. Cambios que pesan al menos un ${UMBRAL_ENT} % del gasto:</p><ul>${ents.map((e) => `<li><b>${e.anio}.</b> ${esc(textoEntidades(e, false))}</li>`).join("")}</ul><p>${esc(AVISO_ENTIDADES)} <a href="#metodo-entidades">Más información</a></p>` : ""));
-    $("#c-espera-sub").innerHTML = `<label class="periodo" for="c-corte">Corte <select id="c-corte">${opcionesAnio(q, PERIODOS_ESPERA.slice().reverse(), S.corteC)}</select></label> <span class="sub-ficha">Un valor más alto significa más espera.${CORTES[S.corteC].id === "2023-06" ? ' Las cifras de consultas de este corte llevan un aviso en <a href="#metodo">Cómo leer los datos</a>.' : ""}</span>`;
+    $("#c-espera-sub").innerHTML = `<label class="periodo" for="c-corte">Corte <select id="c-corte">${opcionesAnio(q, PERIODOS_ESPERA.slice().reverse(), S.corteC)}</select></label> <span class="sub-ficha">Un valor más alto significa más espera.${CORTES[S.corteC].id === "2023-06" ? ' Las cifras de consultas de este corte llevan un aviso en <a href="#metodo">Cómo leer los datos</a>.' : ""}${CORTES[S.corteC].avisos.some((a) => a.ccaa?.includes(id)) ? ` Una cifra de ${esc(NOMBRE[id])} en este corte lleva una nota en <a href="#metodo-espera">Cómo leer los datos</a>.` : ""}</span>`;
     $("#c-corte").onchange = (e) => { S.corteC = +e.target.value; render(); };
     $("#c-espera").innerHTML = DATA.inds.filter((i) => i.grupo === "espera").map((i) => filaInd(i, id, S.vs, S.corteC)).join("");
     renderOpinionFicha(id);
@@ -2763,6 +2769,7 @@ export function iniciar(DATA: DatosApp): void {
       <p><b>Qué pacientes se cuentan.</b> Solo la <b>espera estructural</b>: personas que podrían operarse (o ser vistas en consulta) y cuya espera se debe a la organización y los recursos del servicio de salud. No entran quienes esperan por motivos clínicos, quienes han pedido aplazar la operación ni quienes rechazaron operarse en otro centro (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-2003-11266">Real Decreto 605/2003, anexo II</a>). La tasa por 1.000 habitantes usa la población con tarjeta sanitaria, no el padrón. En consultas, el porcentaje de más de 60 días se calcula sobre quienes ya tienen fecha de cita: cuenta los días entre la indicación y la fecha asignada.</p>
       <p><b>Quién responde de las cifras.</b> Las aporta cada comunidad. El Ministerio las reúne y advierte que su fidelidad y el cumplimiento de los criterios de cómputo corresponden a cada administración. Al comparar comunidades, conviene tenerlo presente: cada una registra sus propios datos.</p>
       <p>Para el porcentaje de consultas de más de 60 días, desde diciembre de 2024 el Ministerio incluye también a quienes superaban ese plazo y seguían sin cita. En junio de 2023, el informe de consultas repite los recuentos, los días y los porcentajes de diciembre de 2022, aunque cambian las tasas. En ambos casos se omiten los cambios entre cortes afectados.</p>
+      ${CORTES.some((c) => c.avisos.length) ? `<p><b>Notas sobre los datos.</b> Son nuestras, no del Ministerio: erratas de los informes que corregimos solo cuando otra tabla oficial del mismo corte lo confirma, y diferencias de cálculo con las cifras que publica el Ministerio.</p><ul>${CORTES.flatMap((c) => c.avisos.map((a) => `<li><b>${c.fecha}.</b> ${esc(a.texto)}</li>`)).join("")}</ul>` : ""}
       <p><a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/ListaEsperaInfAntCCAA.htm">Informes de las comunidades autónomas</a> · <a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/listaEsperaInfAnt.htm">Informes resumen del SNS</a>. Usamos las tablas de indicadores globales del informe resumen para los totales quirúrgicos anteriores a 2025.</p>
       <dl>${lista("espera")}</dl>
       <p>Las listas de espera se pueden ver también por <b>especialidad</b> (Traumatología, Oftalmología…) y por <b>proceso</b> (cataratas, prótesis de cadera…). Si una comunidad no aparece en una especialidad es porque el informe no trae ese dato; se muestra en gris y no cuenta para la media.</p>

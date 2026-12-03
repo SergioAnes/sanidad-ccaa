@@ -302,7 +302,9 @@ export type IndApp =
 type Serie = Record<string, (number | null)[]>;
 /** Valores por campo, medida y territorio, en el orden de los cortes del SISLE. */
 export type DetalleListas = Record<string, { nombre: string; campos: { id: string; nombre: string }[]; v: Record<string, Record<string, Serie>> }>;
-type VersionLista = { fichero: string; rectificado: boolean; fecha_pdf: string | null; resumen?: string };
+type VersionLista = { fichero: string; rectificado: boolean; fecha_pdf: string | null; resumen?: string; nacional?: string };
+/** Nota de la web (no del Ministerio) sobre un corte: errata corregida con el informe nacional o diferencia de cálculo. */
+export type AvisoLista = { tipo: TipoLista; medida?: MedidaLista; campo?: string; ccaa?: string[]; texto: string };
 type ReferenciaEspera = { dias: number; tasa: number };
 type TotalesEspera = { quirurgica: ReferenciaEspera; consultas: ReferenciaEspera | null };
 
@@ -310,7 +312,7 @@ export type DatosApp = {
   anios: number[];
   prov: number[];
   corteListas: string;
-  cortes: { id: string; fecha: string; version: VersionLista | null; notas: string[]; espana: TotalesEspera | null }[];
+  cortes: { id: string; fecha: string; version: VersionLista | null; notas: string[]; avisos: AvisoLista[]; espana: TotalesEspera | null }[];
   ccaa: { id: string; nombre: string; abr: string }[];
   inds: IndApp[];
   /** Media anual del IPC (base 2021), por año */
@@ -475,10 +477,11 @@ export function construirDatos(valores: Valor[] = VALORES): DatosApp {
   const anios = [...new Set(valores.filter((v) => v.indicador === "gasto_hab").map((v) => v.anio))].sort((a, b) => a - b);
   const prov = [...new Set(valores.filter((v) => v.provisional).map((v) => v.anio))].sort((a, b) => a - b);
   const corte = LISTAS.cortes[LISTAS.cortes.length - 1];
-  const meta = LISTAS as typeof LISTAS & { versiones?: Record<string, VersionLista>; notas_pdf?: { corte: string; texto: string }[]; totales_sns?: Record<string, TotalesEspera> };
+  const meta = LISTAS as typeof LISTAS & { versiones?: Record<string, VersionLista>; notas_pdf?: { corte: string; texto: string }[]; avisos?: (AvisoLista & { corte: string })[]; totales_sns?: Record<string, TotalesEspera> };
   const cortes = LISTAS.cortes.map((id) => ({
     id, fecha: nombreCorte(id), version: meta.versiones?.[id] ?? null, espana: meta.totales_sns?.[id] ?? null,
     notas: (meta.notas_pdf ?? []).filter((n) => n.corte === id).map((n) => n.texto),
+    avisos: (meta.avisos ?? []).filter((a) => a.corte === id).map(({ tipo, medida, campo, ccaa, texto }) => ({ tipo, ...(medida ? { medida } : {}), ...(campo ? { campo } : {}), ...(ccaa ? { ccaa } : {}), texto })),
   }));
 
   const gasto: IndApp[] = INDICADORES.filter((i) => CORTOS_GASTO[i.id]).map((i) => {
