@@ -101,7 +101,13 @@ Proyecto: web estática (Next.js + TypeScript) que compara datos sanitarios púb
   visible: no dependen solo de la sanidad. Ceuta y Melilla: el INE las publica, pero la web compara las 17. Mortalidad
   tratable y prevenible: Eurostat solo da España; calcularla solo si se reproduce su cifra nacional.
 - `src/data/listas-espera.json` se genera con `python scripts/extraer_sisle.py` a partir de los PDF
-  `datos-originales/Datos_ccaa_*.pdf` del SISLE-SNS. No editarlo a mano.
+  `datos-originales/Datos_ccaa_*.pdf` del SISLE-SNS. No editarlo a mano. Para cada corte busca solo su informe
+  nacional (`LISTAS_PUBLICACION_*.pdf`, la versión rectificada si la hay) y comprueba con él los totales.
+  Erratas de rótulos (junio de 2026, pág. 8: Castilla y León y Castilla-La Mancha con el nombre de la fila anterior):
+  se asignan por posición solo si la tabla resumen por comunidad del informe nacional lo confirma; si no, el script
+  se detiene. Esas correcciones y las diferencias con el cambio de pacientes que publica el Ministerio (junio de 2026
+  compara con la cifra de diciembre de 2025 sin rectificar: +43.750 frente a +43.519) van en `avisos`, que la web
+  muestra como «Nota sobre los datos» (nuestras, distintas de las «Notas del Ministerio»).
 - `src/data/ipc.json` se genera con `python scripts/extraer_ipc.py` (API del INE, serie IPC251852).
 - `src/data/mapa-ccaa.json` se genera con `node scripts/proyectar_mapa.mjs` a partir de
   `datos-originales/es-atlas-0.6.0-autonomous_regions.json` (IGN vía es-atlas, CC BY 4.0).
