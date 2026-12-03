@@ -211,7 +211,9 @@ describe("datos de la interfaz", () => {
 
   it("el IPC cubre todos los años de gasto (para descontar la inflación)", () => {
     for (const a of d.anios) expect(d.ipc[String(a)]).toBeGreaterThan(0);
-    expect(d.ipc["2021"]).toBeCloseTo(100, 1);
+    expect(d.ipc["2025"]).toBeCloseTo(100, 1);
+    // Subida de precios 2002-2024 (INE): igual con la serie enlazada que con la de base 2021 (71,092 → 115,333)
+    expect(d.ipc["2024"] / d.ipc["2002"]).toBeCloseTo(115.333 / 71.092, 3);
   });
 
   it("Ceuta y Melilla van aparte, no dentro de las 17", () => {

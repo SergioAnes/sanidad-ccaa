@@ -1,0 +1,27 @@
+# Vigilante de fuentes: cada lunes comprueba si las fuentes oficiales han publicado datos más recientes
+# que los de la web y abre un issue (etiqueta «vigilante») por cada novedad. No cambia datos ni publica nada.
+# Se puede lanzar a mano en GitHub: pestaña Actions > «Vigilante de fuentes» > Run workflow.
+name: Vigilante de fuentes
+
+on:
+  schedule:
+    - cron: "0 7 * * 1" # lunes a las 7:00 UTC (8:00 en invierno y 9:00 en verano, hora peninsular)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Comprobar fuentes y abrir avisos
+        run: python scripts/vigilar_fuentes.py --issues
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -315,7 +315,7 @@ export type DatosApp = {
   cortes: { id: string; fecha: string; version: VersionLista | null; notas: string[]; avisos: AvisoLista[]; espana: TotalesEspera | null }[];
   ccaa: { id: string; nombre: string; abr: string }[];
   inds: IndApp[];
-  /** Media anual del IPC (base 2021), por año */
+  /** Media anual del IPC (serie enlazada del INE, base 2025), por año */
   ipc: Record<string, number>;
   /** Listas de espera por especialidad (quirúrgica y consultas) y por proceso */
   detalle: DetalleListas;
