@@ -24,6 +24,8 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -76,15 +78,29 @@ def ultimo_anio_resultados() -> int:
 
 # --- Lectura de las fuentes ------------------------------------------------------------------------------------
 
-def descargar(url: str, timeout: int = 90) -> bytes:
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+def abrir(url: str, metodo: str = "GET", timeout: int = 120, intentos: int = 3):
+    """Abre una dirección con reintentos: un fallo pasajero (servidor lento, corte) no debe dar la fuente por caída.
+    Un error HTTP (404, 500…) no se reintenta: es una respuesta del servidor."""
+    for n in range(1, intentos + 1):
+        try:
+            return urllib.request.urlopen(urllib.request.Request(url, headers=UA, method=metodo), timeout=timeout)
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if n == intentos:
+                raise
+            time.sleep(30 * n)
+
+
+def descargar(url: str, timeout: int = 120) -> bytes:
+    with abrir(url, timeout=timeout) as r:
         return r.read()
 
 
 def existe(url: str) -> bool:
     """True si el servidor entrega un fichero (no una página de error) en esa dirección."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=UA, method="HEAD"), timeout=60) as r:
+        with abrir(url, "HEAD") as r:
             return r.status == 200 and "text/html" not in r.headers.get("Content-Type", "")
     except urllib.error.HTTPError as e:
         if e.code == 404:
@@ -93,7 +109,7 @@ def existe(url: str) -> bool:
 
 
 def fecha_servidor(url: str) -> dt.date:
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA, method="HEAD"), timeout=60) as r:
+    with abrir(url, "HEAD") as r:
         fecha = r.headers.get("Last-Modified")
     if not fecha:
         raise RuntimeError("el servidor no da la fecha del fichero")
