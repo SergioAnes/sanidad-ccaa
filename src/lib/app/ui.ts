@@ -2574,6 +2574,10 @@ export function iniciar(DATA: DatosApp): void {
       </ul>`);
   }
 
+  // Una cifra sin unidad visible («1,94») necesita decir qué cuenta y sobre qué población («camas por 1.000 habitantes»).
+  // Si el formato ya la lleva (%, días, años, €), no se repite.
+  // Tampoco si el nombre ya lo dice («Personas por médico de familia»).
+  const unidadSuelta = (ind, v) => !!ind.que && ind.que.toLowerCase() !== ind.corto.toLowerCase() && /^[\d.,\s−+-]+$/.test(fmt(v, ind.unidad));
   function filaInd(ind, id, vs = "", anioSel = ULT) {
     const anio = anioSel;
     const vals = valores(ind, anio); const o = ordenados(vals); const v = vals[id];
@@ -2613,7 +2617,7 @@ export function iniciar(DATA: DatosApp): void {
     }
     return `<div class="ind">
       <div><div class="n">${esc(ind.corto)}</div><div class="pos">${hayDato ? puestoTxt(ind, pos, o.length) : "Sin dato en el informe"}</div></div>
-      <div><div class="val">${fmt(v, ind.unidad)}</div><div class="delta">${hayDato ? dif : ""}</div>${vs ? `<div class="vs">${esc(NOMBRE[vs])}: ${fmt(vals[vs], ind.unidad)}</div>` : ""}</div>
+      <div><div class="val">${fmt(v, ind.unidad)}</div>${hayDato && unidadSuelta(ind, v) ? `<div class="u">${esc(ind.que)}</div>` : ""}<div class="delta">${hayDato ? dif : ""}</div>${vs ? `<div class="vs">${esc(NOMBRE[vs])}: ${fmt(vals[vs], ind.unidad)}</div>` : ""}</div>
       <div class="strip">${strip}</div>
       <div class="spark">${spark}</div>${lineaEdad(ind, id, vs, anio)}
     </div>`;
