@@ -313,10 +313,14 @@ export function iniciar(DATA: DatosApp): void {
       (entidadesDe(a.ccaa).some((e) => e.anio === a.anio) ? " Ese año también cambió la lista de entidades que cuenta la estadística." : "");
   }
 
+  // En pantallas anchas el panel de comparaciones va al lado del mapa (ver .portada-grid en globals.css): ahí se abre
+  // de entrada para no dejar la columna vacía. Debajo del mapa (tablet y móvil) sigue plegado.
+  const ladoAlLado = () => matchMedia("(min-width: 861px)").matches;
   // Explicaciones plegadas: los datos primero; el texto, para quien lo quiera. Cada desplegable recuerda si
   // estaba abierto al volver a dibujar la vista (S.abiertos[clave]).
-  function plegable(clave, resumen, cuerpo) {
-    return `<details class="pliegue" data-p="${clave}" ${S.abiertos[clave] ? "open" : ""}><summary>${resumen}</summary><div class="pliegue-c">${cuerpo}</div></details>`;
+  // porDefecto: abierto mientras quien lee no lo haya abierto o cerrado a mano.
+  function plegable(clave, resumen, cuerpo, porDefecto = false) {
+    return `<details class="pliegue" data-p="${clave}" ${(S.abiertos[clave] ?? porDefecto) ? "open" : ""}><summary>${resumen}</summary><div class="pliegue-c">${cuerpo}</div></details>`;
   }
   document.addEventListener("toggle", (e) => { const d = e.target; if (d.matches && d.matches("details[data-p]")) S.abiertos[d.dataset.p] = d.open; }, true);
 
@@ -885,7 +889,7 @@ export function iniciar(DATA: DatosApp): void {
     const opcionesCom = IDS.slice().sort((a, b) => NOMBRE[a].localeCompare(NOMBRE[b], "es")).map((k) => `<option value="${k}" ${k === S.com ? "selected" : ""}>${esc(NOMBRE[k])}</option>`).join("");
     const comparaciones = out.map(({ k, t }) => `<div><dt class="k">${esc(k)}</dt><dd>${t}</dd></div>`).join("");
     $("#p-insights").innerHTML = `<div class="insight tuya"><label class="k" for="p-com">Tu comunidad</label><select id="p-com">${opcionesCom}</select><p>${tuya}</p></div>` +
-      (comparaciones ? `<div class="insight insight-contexto">${plegable("comparaciones-dato", "Comparaciones y contexto", `<dl>${comparaciones}</dl>`)}</div>` : "");
+      (comparaciones ? `<div class="insight insight-contexto">${plegable("comparaciones-dato", "Comparaciones y contexto", `<dl>${comparaciones}</dl>`, ladoAlLado())}</div>` : "");
     $("#p-com").onchange = (e) => { S.com = e.target.value; render(); };
 
     // Título y subtítulo: dicen exactamente qué muestra el mapa
