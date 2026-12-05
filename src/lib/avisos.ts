@@ -30,6 +30,8 @@ export type Aviso = {
 export const CRITERIO = { z: 4, minEuros: 10, minPuntos: 3 } as const;
 
 const EN_EUROS = new Set(["gasto_hab", "farmacia_hab", "conciertos_hab"]);
+/** La inversión sube y baja mucho por naturaleza (una obra grande la dispara un año): no se buscan variaciones inusuales. */
+export const SIN_AVISOS = new Set(["capital_hab"]);
 
 function mediana(xs: number[]): number {
   const o = [...xs].sort((a, b) => a - b), n = o.length;
@@ -48,7 +50,7 @@ export function detectarAvisos(valores: Valor[], notas: { ccaa: string; anio: nu
   const anios = [...new Set(valores.map((v) => v.anio))].sort((a, b) => a - b);
   const conNota = new Set(notas.map((n) => `${n.ccaa}|${n.anio}`));
   const out: Aviso[] = [];
-  for (const ind of indicadores) {
+  for (const ind of indicadores.filter((i) => !SIN_AVISOS.has(i))) {
     const euros = EN_EUROS.has(ind);
     for (const anio of anios.slice(1)) {
       const cambios = new Map<string, number>();

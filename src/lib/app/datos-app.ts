@@ -39,6 +39,7 @@ const CORTOS_GASTO: Record<string, string> = {
   pct_primaria: "Peso de atención primaria",
   pct_hospital: "Peso de hospitales",
   farmacia_hab: "Farmacia por habitante",
+  capital_hab: "Inversión por habitante",
 };
 
 type DefEspera = { id: string; tipo: TipoLista; medida: MedidaLista; corto: string; nombre: string; desc: string };

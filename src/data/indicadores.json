@@ -75,5 +75,15 @@
     "url": "https://www.sanidad.gob.es/estadEstudios/estadisticas/sisInfSanSNS/finGastoSanit.htm",
     "estado": "oficial",
     "neutral": true
+  },
+  {
+    "id": "capital_hab",
+    "nombre": "Inversión (gasto de capital) por habitante",
+    "unidad": "eur_hab",
+    "descripcion": "Gasto de capital de la clasificación funcional por habitante: obras, equipos y otros bienes duraderos (formación bruta de capital fijo) y transferencias de capital. Calculado como gasto por habitante × porcentaje de gasto de capital, con la misma población con la que el Ministerio calcula su gasto por habitante (Anexo I.2). Varía mucho de un año a otro: una obra grande o un hospital nuevo lo mueven.",
+    "fuente": "Ministerio de Sanidad — Estadística de Gasto Sanitario Público 2002-2024, Tablas 3.4 y Anexo I.2 (cálculo propio)",
+    "url": "https://www.sanidad.gob.es/estadEstudios/estadisticas/sisInfSanSNS/finGastoSanit.htm",
+    "estado": "oficial",
+    "neutral": true
   }
 ]
