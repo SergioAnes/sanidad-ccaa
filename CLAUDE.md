@@ -28,6 +28,8 @@ Proyecto: web estática (Next.js + TypeScript) que compara datos sanitarios púb
   al mapa y abierto de entrada. Ficha: barra de saltos fija (botones, no enlaces `#`: la dirección cambia de vista),
   Hospitales en grupos (`GRUPOS_HOSPITAL` en `ui.ts`; lo que no esté en un grupo sale al final) y, bajo las cifras
   sin unidad visible, el texto `que` del indicador («camas por 1.000 habitantes»).
+- Recuadro de color (`.clave-tema`, textos en `CLAVE` y `claveDe()` de `ui.ts`): un aviso clave por tema (espera, encuestas,
+  hospitales, resultados, gasto frente a espera), en Datos y en la ficha. Solo lo que más cambia la lectura: no añadir más.
 
 ## Reglas de datos
 

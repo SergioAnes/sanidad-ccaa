@@ -77,6 +77,26 @@ export function iniciar(DATA: DatosApp): void {
   const esPQI = (ind) => ind.fuente === "icmbd";
   const esRetribucion = (ind) => ind.fuente === "retribuciones";
   const esGuardia = (ind) => ind.fuente === "guardias";
+  // Recuadro de color con el aviso que más cambia la lectura de un tema (uno por tema, para que el color conserve su peso).
+  const CLAVE = {
+    espera: "<b>Es una foto del día del corte.</b> Cuenta cuánto llevan esperando quienes siguen en la lista ese día, no cuánto tardaron quienes ya se operaron o fueron atendidos. Las cifras las aporta cada comunidad.",
+    encuesta: "<b>Es una encuesta.</b> Cada cifra tiene un margen de error: por eso no hay puestos del 1 al 17, solo si la comunidad queda por encima, por debajo o no se distingue de España.",
+    satisfaccion: " La satisfacción pregunta por la sanidad pública de toda España, no por la de la comunidad.",
+    apDias: " Los días para el médico de familia solo cuentan a quien no consiguió cita antes porque no la había.",
+    ecv: "<b>Es una encuesta.</b> El INE no publica el margen de error por comunidad: diferencias pequeñas pueden no ser reales.",
+    hospitales: "<b>Más no es por sí solo mejor ni peor.</b> Depende de cómo se organiza la atención y de la edad de la población, y estas cifras no están ajustadas por edad.",
+    reingresos: "<b>Es una tasa bruta.</b> Depende también del perfil y la gravedad de los pacientes que atiende cada hospital.",
+    evitables: "<b>No es un recuento de errores.</b> Son ingresos que una buena atención fuera del hospital puede evitar a menudo, pero cada uno puede haber sido necesario para ese paciente.",
+    resultados: "<b>No dependen solo de la sanidad:</b> también de la renta, los hábitos, el entorno y la edad de la población. Sirven para situar a cada comunidad, no para juzgar a su sanidad.",
+    causas: "<b>Ir juntos no es causar.</b> Aunque las comunidades que más gastan esperaran menos (o más), el gráfico no prueba que el gasto sea la causa.",
+  };
+  const claveDe = (ind) => ind.grupo === "espera" ? CLAVE.espera
+    : esECV(ind) ? CLAVE.ecv
+    : ind.grupo === "opinion" ? CLAVE.encuesta + (ind.id === "satisfaccion" ? CLAVE.satisfaccion : ind.id === "ap_dias" ? CLAVE.apDias : "")
+    : esRetribucion(ind) || esGuardia(ind) ? ""
+    : ind.fuente === "rae" ? CLAVE.reingresos : esPQI(ind) ? CLAVE.evitables
+    : ind.grupo === "hospitales" ? CLAVE.hospitales : ind.grupo === "resultados" ? CLAVE.resultados : "";
+  const pintarClave = (el, html) => { if (!el) return; el.innerHTML = html; el.hidden = !html; };
   const esMedicinaFamilia = (ind) => ind.fuente === "medicinaFamilia";
   const esComparacionSueldos = (ind) => esGuardia(ind) || esMedicinaFamilia(ind);
   const fechaTablas = (fecha, corta = false) => new Intl.DateTimeFormat("es-ES",
@@ -912,6 +932,7 @@ export function iniciar(DATA: DatosApp): void {
     $("#p-com").onchange = (e) => { S.com = e.target.value; render(); };
 
     // Título y subtítulo: dicen exactamente qué muestra el mapa
+    pintarClave($("#p-clave"), claveDe(ind));
     if (enCambio) {
       const sinCambio = !Object.values(mapa.vals).some((v) => v != null);
       const anioSin = [S.desde, anio].find((a) => sinDatosTxt(ind, a) !== "sin datos");
@@ -929,7 +950,7 @@ export function iniciar(DATA: DatosApp): void {
     } else if (tieneSerie(ind)) {
       $("#p-titulo").textContent = esEstimacion(ind) ? `${ind.nombre}, ${periodo(ind, anio)}`
         : ind.grupo === "opinion" ? `${ind.nombre}, ${periodo(ind, anio)}, frente a la media de España` : `${ind.nombre} en ${periodo(ind, anio)}: ${top ? extremosTxt(mapa.vals, top, bot, mapa.ind.unidad) : sinDatosTxt(ind, anio)}`;
-      $("#p-sub").textContent = `${esECV(ind) ? "Estimaciones de la Encuesta de Condiciones de Vida. " : esCribado(ind) ? "Estimaciones de la Encuesta de Salud de España. " : ind.grupo === "opinion" ? "Encuesta: el color tiene en cuenta el margen de error. " : ""}${ind.grupo === "resultados" ? "No dependen solo de la sanidad: también de la renta, los hábitos y la edad de la población. " : ""}${esPQI(ind) ? "Tasa ajustada del Ministerio. Las altas se cuentan donde está el hospital. " : ""}${esProv(anio) ? "Dato provisional. " : ""}${enEuros(ind) && anio !== ULT ? (S.real ? `En euros de ${ULT}, descontada la inflación. ` : "En euros de ese año. ") : ""}Pulsa una comunidad para elegirla como la tuya.`;
+      $("#p-sub").textContent = `${esECV(ind) ? "Estimaciones de la Encuesta de Condiciones de Vida. " : esCribado(ind) ? "Estimaciones de la Encuesta de Salud de España. " : ind.grupo === "opinion" ? "Encuesta: el color tiene en cuenta el margen de error. " : ""}${esPQI(ind) ? "Tasa ajustada del Ministerio. Las altas se cuentan donde está el hospital. " : ""}${esProv(anio) ? "Dato provisional. " : ""}${enEuros(ind) && anio !== ULT ? (S.real ? `En euros de ${ULT}, descontada la inflación. ` : "En euros de ese año. ") : ""}Pulsa una comunidad para elegirla como la tuya.`;
     } else {
       $("#p-titulo").textContent = ind.grupo === "opinion" ? `${ind.nombre}, ${periodo(ind, anio)}, frente a la media de España` : `${ind.nombre}: ${extremosTxt(mapa.vals, top, bot, mapa.ind.unidad)}`;
       $("#p-sub").textContent = ind.grupo === "opinion" ? "Encuesta: el color tiene en cuenta el margen de error. Pulsa una comunidad para elegirla como la tuya." : `Situación a ${DATA.corteListas}. Pulsa una comunidad para elegirla como la tuya.`;
@@ -2416,7 +2437,7 @@ export function iniciar(DATA: DatosApp): void {
     const relacion = Number.isFinite(r) && Number.isFinite(rho)
       ? `Correlación ${c2(r)} (Pearson) y ${c2(rho)} por rangos (Spearman), en una escala de −1 a 1. Con ${ids.length} comunidades, cualquier valor entre −${c2(rc)} y +${c2(rc)} podría deberse al azar. ${clara ? `En este corte puedes explorar hasta ${combinaciones} combinaciones. A un nivel del 5 %, algunas podrían superar el umbral por azar.` : "Las cifras no ofrecen evidencia clara de relación."}`
       : "Los datos de este corte no permiten calcular la correlación porque una de las variables tiene el mismo valor en todas las comunidades con dato.";
-    $("#x-nota").innerHTML = plegable("xy", "Cómo leer este gráfico: correlación, causas y fechas", `<ul class="leer">
+    $("#x-nota").innerHTML = `<p class="clave-tema">${CLAVE.causas}</p>` + plegable("xy", "Cómo leer este gráfico: correlación, causas y fechas", `<ul class="leer">
       <li><b>Qué muestra:</b> cada punto es una comunidad; las líneas discontinuas marcan la media de las ${ids.length}. ${conTuya ? "" : `${esc(NOMBRE[c0])} no aparece: el informe no trae ese dato. `}Sin Ceuta y Melilla (no tienen gasto comparable).</li>
       <li><b>Relación</b> ${relacion}</li>
       <li><b>Ir juntos no es causar:</b> ${clara ? "esta relación no prueba" : "ni aunque hubiera relación probaría"} que gastar más acorte o alargue la espera. Influyen otros factores que el gráfico no tiene en cuenta: la edad de la población, la dispersión geográfica, las derivaciones a centros concertados, el seguro privado, la organización de cada servicio y cómo registra cada comunidad sus listas.</li>
@@ -2782,6 +2803,7 @@ export function iniciar(DATA: DatosApp): void {
     $("#c-primaria-sub").textContent = `Profesionales de atención primaria de la sanidad pública, a 31 de diciembre de ${ultimo(ap[0])}. Más personas por profesional quiere decir menos profesionales para la misma población. La raya marca España.`;
     $("#c-primaria").innerHTML = ap.map((i) => filaInd(i, id, S.vs, ultimo(i))).join("");
     $("#c-primaria-notas").innerHTML = plegable("primaria-ficha", "¿De dónde salen estos datos?", notasRecursos("siap"));
+    document.querySelectorAll("#v-comunidad [data-clave]").forEach((el) => pintarClave(el, el.dataset.clave === "opinion" ? CLAVE.encuesta + CLAVE.satisfaccion : CLAVE[el.dataset.clave]));
     $("#c-hospitales-sub").textContent = "Recursos, actividad y resultados hospitalarios. Cada indicador muestra el último año disponible. La raya marca España.";
     $("#c-hospitales").innerHTML = gruposHospital(hosp).map(([titulo, inds]) => `<div class="filas-g">${titulo}</div>` + inds.map((i) => filaInd(i, id, S.vs, ultimo(i))).join("")).join("");
     $("#c-hospitales-notas").innerHTML = plegable("hospitales-ficha", "¿De dónde salen estos datos?", notasHospitales());

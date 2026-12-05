@@ -42,6 +42,7 @@ export const ESQUELETO = `<div class="wrap">
       <div class="panel">
         <h2><span class="solo-escritorio" id="p-titulo"></span><span class="solo-movil" id="p-titulo-movil"></span></h2>
         <p class="sub"><span class="solo-escritorio" id="p-sub"></span><span class="solo-movil" id="p-sub-movil"></span></p>
+        <p class="clave-tema" id="p-clave" hidden></p>
         <dl class="contexto-grafico" id="p-fuente"></dl>
         <div class="tilemap" id="p-mapa"></div>
         <div class="leyenda" id="p-leyenda"></div>
@@ -114,12 +115,14 @@ export const ESQUELETO = `<div class="wrap">
     <div class="bloque" id="ficha-espera">
       <h2>Listas de espera</h2>
       <p class="sub" id="c-espera-sub"></p>
+      <p class="clave-tema" data-clave="espera" hidden></p>
       <div class="filas" id="c-espera"></div>
       <p class="extra" id="c-extra"></p>
     </div>
     <div class="bloque" id="ficha-opinion">
       <h2>Lo que opina la gente</h2>
       <p class="sub" id="c-opinion-sub"></p>
+      <p class="clave-tema" data-clave="opinion" hidden></p>
       <div class="contexto" id="c-opinion"></div>
       <div class="notas-min" id="c-opinion-notas"></div>
     </div>
@@ -132,12 +135,14 @@ export const ESQUELETO = `<div class="wrap">
     <div class="bloque" id="ficha-hospitales">
       <h2>Hospitales</h2>
       <p class="sub" id="c-hospitales-sub"></p>
+      <p class="clave-tema" data-clave="hospitales" hidden></p>
       <div class="filas" id="c-hospitales"></div>
       <div class="notas-min" id="c-hospitales-notas"></div>
     </div>
     <div class="bloque" id="ficha-resultados">
       <h2>Resultados en salud</h2>
       <p class="sub" id="c-resultados-sub"></p>
+      <p class="clave-tema" data-clave="resultados" hidden></p>
       <div class="filas" id="c-resultados"></div>
       <div class="notas-min" id="c-resultados-notas"></div>
     </div>
