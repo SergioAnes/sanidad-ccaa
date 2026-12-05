@@ -54,7 +54,7 @@ export const ESPERA: DefEspera[] = [
   { id: "c_dias", tipo: "consultas", medida: "dias", corto: "Espera para el especialista", nombre: "Días de espera para ver al especialista",
     desc: "Tiempo medio que llevan esperando los pacientes de la lista de primeras consultas con el especialista." },
   { id: "c_pct", tipo: "consultas", medida: "pct_largo", corto: "Más de 60 días para el especialista", nombre: "Pacientes que llevan más de 60 días esperando al especialista",
-    desc: "Porcentaje de pacientes con más de 60 días de espera para una primera consulta. La definición depende del corte." },
+    desc: "Porcentaje de pacientes con más de 60 días de espera para una primera consulta. Desde diciembre de 2024 incluye también a pacientes sin cita asignada que ya superaban 60 días en el registro: no se compara con los cortes anteriores." },
   { id: "c_tasa", tipo: "consultas", medida: "tasa", corto: "Lista del especialista por 1.000 hab.", nombre: "Pacientes esperando una primera consulta con el especialista por 1.000 habitantes",
     desc: "Pacientes en espera para una primera consulta con el especialista, por cada 1.000 habitantes." },
 ];
@@ -263,7 +263,7 @@ const RESULTADOS: Record<string, { corto: string; nombre: string; desc: string; 
   res_esperanza: {
     unidad: "anios_vida", que: "de esperanza de vida al nacer", espanaTxt: "dato del INE para el conjunto de España",
     corto: "Esperanza de vida al nacer", nombre: "Esperanza de vida al nacer (años)",
-    desc: "Años que viviría de media una persona nacida ese año si se mantuvieran las tasas de mortalidad por edad de ese año en su comunidad. Depende de la sanidad, pero también de la renta, los hábitos, el entorno y otros factores. Dato publicado por el INE (Indicadores Demográficos Básicos), ambos sexos.",
+    desc: "Años que viviría de media una persona nacida ese año si se mantuvieran las tasas de mortalidad por edad de ese año en su comunidad. No es una previsión de lo que vivirá quien nace hoy: resume la mortalidad de ese año. Depende de la sanidad, pero también de la renta, los hábitos, el entorno y otros factores. Dato publicado por el INE (Indicadores Demográficos Básicos), ambos sexos.",
   },
   res_esperanza65: {
     unidad: "anios_vida", que: "de esperanza de vida a los 65 años", espanaTxt: "dato del INE para el conjunto de España",
@@ -405,7 +405,7 @@ function reingresos(): IndApp {
   return {
     id: "hosp_reingresos", grupo: "hospitales", fuente: "rae", unidad: "pct",
     corto: "Reingresos urgentes a 30 días", nombre: "Reingresos urgentes a 30 días en hospitales de agudos del SNS",
-    desc: "Porcentaje de altas elegibles seguidas de un ingreso urgente en el mismo hospital durante los 30 días posteriores. Incluye hospitales del SNS de agudos y aplica las exclusiones del Ministerio. La cifra es bruta y depende también del perfil de los pacientes atendidos.",
+    desc: "Porcentaje de altas hospitalarias seguidas de un ingreso urgente en el mismo hospital durante los 30 días posteriores. Incluye hospitales del SNS de agudos; no cuentan todas las altas, sino las que deja el Ministerio tras sus exclusiones (por ejemplo, las de pacientes fallecidos). La cifra es bruta y depende también del perfil de los pacientes atendidos.",
     que: "de reingresos en hospitales de agudos", espanaTxt: "dato del Ministerio para el conjunto del SNS",
     anios: i.anios, serie: { ...i.valor, ...i.ciudades }, espana: i.espana,
   };
