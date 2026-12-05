@@ -1579,19 +1579,20 @@ export function iniciar(DATA: DatosApp): void {
     const m = esRetribucion(ind) ? null : refEsp ? (/[~]cambio$/.test(ind.id) ? espActual - ind.espana[indice(ind, S.desde)] : espActual) : media(vals);
     const fg = css("--fg"), muted = css("--muted"), line = css("--line"), base = css("--grey-line");
     let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ranking de ${esc(ind.nombre)}">`;
+    // La raya de la media va debajo de las barras: las cifras, con un borde del color del panel, quedan legibles al cruzarla.
+    const xm = Number.isFinite(m) ? x(m) : x(0), y17 = top + o.length * fila, halo = `stroke="${css("--surface")}" stroke-width="3" paint-order="stroke"`;
+    if (o.length && !esRetribucion(ind)) s += `<line x1="${xm}" x2="${xm}" y1="${top - 4}" y2="${y17 + 4}" stroke="${fg}" stroke-dasharray="3 3" stroke-width="1.2"/>`;
     o.forEach((id, i) => {
       const y = top + i * fila; const c = colorSel(id);
-      const destacado = c || i === 0 || i === o.length - 1;
+      const destacado = c || i === 0 || i === o.length - 1; // cifra en negro; las demás, en gris (también salen en el PNG)
       s += `<g class="barra" data-id="${id}" style="cursor:pointer" tabindex="0" role="button" aria-label="${esc(NOMBRE[id])}: ${esc(fmt(vals[id], ind.unidad))}. ${puestoTxt(ind, i + 1, o.length)}. Pulsa para ${c ? "dejar de destacar" : "destacar"}">
         <rect x="0" y="${y}" width="${W}" height="${fila}" fill="transparent"/>
         <text x="${lab - 8}" y="${y + fila / 2 + 4}" text-anchor="end" font-size="12.5" fill="${c ? fg : muted}" font-weight="${c ? 700 : 400}">${esc(NOMBRE[id])}</text>
         ${barra(y, vals[id], `fill="${c || base}"`)}
-        ${destacado ? `<text x="${puntos ? x(vals[id]) + 12 : vals[id] < 0 ? x(0) + 6 : x(vals[id]) + 6}" y="${y + fila / 2 + 4}" font-size="12" fill="${fg}" class="num">${fmt(vals[id], ind.unidad)}</text>` : ""}
+        <text x="${puntos ? x(vals[id]) + 12 : vals[id] < 0 ? x(0) + 6 : x(vals[id]) + 6}" y="${y + fila / 2 + 4}" font-size="${destacado ? 12 : 11.5}" fill="${destacado ? fg : muted}" ${halo} class="num">${fmt(vals[id], ind.unidad)}</text>
       </g>`;
     });
-    const xm = Number.isFinite(m) ? x(m) : x(0), y17 = top + o.length * fila;
-    if (o.length && !esRetribucion(ind)) s += `<line x1="${xm}" x2="${xm}" y1="${top - 4}" y2="${y17 + 4}" stroke="${fg}" stroke-dasharray="3 3" stroke-width="1.2"/>
-      <text x="${xm}" y="${y17 + (puntos ? 34 : 18)}" text-anchor="middle" font-size="11.5" fill="${muted}">${refEsp ? "España" : `media de las ${o.length}`}: ${fmt(m, ind.unidad)}</text>`;
+    if (o.length && !esRetribucion(ind)) s += `<text x="${xm}" y="${y17 + (puntos ? 34 : 18)}" text-anchor="middle" font-size="11.5" fill="${muted}">${refEsp ? "España" : `media de las ${o.length}`}: ${fmt(m, ind.unidad)}</text>`;
     if (puntos) for (let t = lo; t <= hi; t++) s += `<text x="${x(t)}" y="${y17 + 16}" text-anchor="middle" font-size="11" fill="${muted}" class="num">${t}</text>`;
     else s += `<line x1="${x(0)}" x2="${x(0)}" y1="${top}" y2="${y17}" stroke="${line}"/>`;
     if (ciu.length) {
