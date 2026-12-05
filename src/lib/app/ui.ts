@@ -2583,6 +2583,18 @@ export function iniciar(DATA: DatosApp): void {
   // Si el formato ya la lleva (%, días, años, €), no se repite.
   // Tampoco si el nombre ya lo dice («Personas por médico de familia»).
   const unidadSuelta = (ind, v) => !!ind.que && ind.que.toLowerCase() !== ind.corto.toLowerCase() && /^[\d.,\s−+-]+$/.test(fmt(v, ind.unidad));
+  // Hospitales en la ficha: 20 indicadores agrupados con subtítulos. Lo que no esté en un grupo sale al final.
+  const GRUPOS_HOSPITAL = [
+    ["Camas y personal", ["hosp_camas_sns", "hosp_camas_total", "hosp_medicos_sns", "hosp_enfermeria_sns"]],
+    ["Actividad", ["hosp_ocupacion", "hosp_estancia", "hosp_cma", "hosp_ingresos", "hosp_dia", "hosp_urgencias"]],
+    ["Quirófanos y equipos", ["hosp_quir_sns", "hosp_quir_total", "hosp_tac_sns", "hosp_tac_total", "hosp_rm_sns", "hosp_rm_total", "hosp_mam_sns", "hosp_mam_total"]],
+    ["Reingresos y hospitalizaciones evitables", ["hosp_reingresos", "hosp_evitables_cronicas"]],
+  ];
+  function gruposHospital(inds) {
+    const grupos = GRUPOS_HOSPITAL.map(([t, ids]) => [t, ids.map((k) => inds.find((i) => i.id === k)).filter(Boolean)]);
+    const resto = inds.filter((i) => !GRUPOS_HOSPITAL.some(([, ids]) => ids.includes(i.id)));
+    return [...grupos, ...(resto.length ? [["Otros", resto]] : [])].filter(([, l]) => l.length);
+  }
   function filaInd(ind, id, vs = "", anioSel = ULT) {
     const anio = anioSel;
     const vals = valores(ind, anio); const o = ordenados(vals); const v = vals[id];
@@ -2742,7 +2754,7 @@ export function iniciar(DATA: DatosApp): void {
     $("#c-primaria").innerHTML = ap.map((i) => filaInd(i, id, S.vs, ultimo(i))).join("");
     $("#c-primaria-notas").innerHTML = plegable("primaria-ficha", "¿De dónde salen estos datos?", notasRecursos("siap"));
     $("#c-hospitales-sub").textContent = "Recursos, actividad y resultados hospitalarios. Cada indicador muestra el último año disponible. La raya marca España.";
-    $("#c-hospitales").innerHTML = hosp.map((i) => filaInd(i, id, S.vs, ultimo(i))).join("");
+    $("#c-hospitales").innerHTML = gruposHospital(hosp).map(([titulo, inds]) => `<div class="filas-g">${titulo}</div>` + inds.map((i) => filaInd(i, id, S.vs, ultimo(i))).join("")).join("");
     $("#c-hospitales-notas").innerHTML = plegable("hospitales-ficha", "¿De dónde salen estos datos?", notasRecursos("siae") + notasRecursos("rae") + notasRecursos("icmbd"));
     const res = DATA.inds.filter((i) => i.grupo === "resultados");
     $("#c-resultados-sub").textContent = "Esperanza de vida, años de vida saludable y mortalidad infantil. Cada indicador muestra el último año disponible. La raya marca España.";
@@ -3016,6 +3028,19 @@ export function iniciar(DATA: DatosApp): void {
     $("#f-listas").textContent = CORTES.length > 1
       ? `cortes semestrales del ${CORTES[0].fecha} al ${DATA.corteListas}${rect ? `; el último, ${rect}` : ""}`
       : `a ${DATA.corteListas}${rect ? `, ${rect}` : ""}`;
+  }
+  // Ficha: barra de saltos a cada bloque (botones: la dirección #… cambia de vista, así que no se usan enlaces).
+  {
+    const nav = $("#c-saltos"), botones = [...nav.querySelectorAll("button")];
+    nav.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) document.getElementById("ficha-" + b.dataset.salto).scrollIntoView({ behavior: "smooth" }); });
+    const visibles = new Set();
+    const obs = new IntersectionObserver((entradas) => {
+      entradas.forEach((en) => en.isIntersecting ? visibles.add(en.target.id) : visibles.delete(en.target.id));
+      const actual = botones.find((b) => visibles.has("ficha-" + b.dataset.salto));
+      botones.forEach((b) => b.toggleAttribute("aria-current", b === actual));
+      if (actual && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: actual.offsetLeft - 16, behavior: "smooth" });
+    }, { rootMargin: "-20% 0px -70% 0px" });
+    botones.forEach((b) => obs.observe(document.getElementById("ficha-" + b.dataset.salto)));
   }
   addEventListener("hashchange", leerHash);
   let rz, anchoPrevio = innerWidth;
