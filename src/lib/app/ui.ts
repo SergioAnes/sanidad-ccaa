@@ -69,7 +69,8 @@ export function iniciar(DATA: DatosApp): void {
   const periodos = (ind) => ind.grupo === "opinion" ? ind.fechas.map((_, i) => i) : ind.anios || (ind.grupo === "espera" ? PERIODOS_ESPERA : ANIOS);
   // Temas «Atención primaria» y «Hospitales» (antes «Recursos»): misma lógica, con sus años y su referencia España.
   const esECV = (ind) => ind.fuente === "ecv";
-  const esCribado = (ind) => ind.fuente === "esde";
+  const esCribado = (ind) => ind.fuente === "esde" || ind.fuente === "esde_mama";
+  const datosCribado = (ind) => ind.fuente === "esde_mama" ? DATA.prevencion.mamografia : DATA.prevencion.cribado;
   const esVacuna = (ind) => ind.fuente === "sivamin";
   const esEstimacion = (ind) => esECV(ind) || esCribado(ind);
   const graficoEncuesta = (ind) => ind.grupo === "opinion" || esCribado(ind);
@@ -88,6 +89,7 @@ export function iniciar(DATA: DatosApp): void {
     reingresos: "<b>Es una tasa bruta.</b> Depende también del perfil y la gravedad de los pacientes que atiende cada hospital.",
     evitables: "<b>No es un recuento de errores.</b> Son ingresos que una buena atención fuera del hospital puede evitar a menudo, pero cada uno puede haber sido necesario para ese paciente.",
     resultados: "<b>No dependen solo de la sanidad:</b> también de la renta, los hábitos, el entorno y la edad de la población. Sirven para situar a cada comunidad, no para juzgar a su sanidad.",
+    cribado: "<b>No es la participación en el programa de cribado.</b> Es lo que declaran las personas en una encuesta: pruebas hechas por cualquier motivo, en la sanidad pública o en la privada.",
     causas: "<b>Ir juntos no es causar.</b> Aunque las comunidades que más gastan esperaran menos (o más), el gráfico no prueba que el gasto sea la causa.",
   };
   const claveDe = (ind) => ind.grupo === "espera" ? CLAVE.espera
@@ -95,7 +97,7 @@ export function iniciar(DATA: DatosApp): void {
     : ind.grupo === "opinion" ? CLAVE.encuesta + (ind.id === "satisfaccion" ? CLAVE.satisfaccion : ind.id === "ap_dias" ? CLAVE.apDias : "")
     : esRetribucion(ind) || esGuardia(ind) ? ""
     : ind.fuente === "rae" ? CLAVE.reingresos : esPQI(ind) ? CLAVE.evitables
-    : ind.grupo === "hospitales" ? CLAVE.hospitales : ind.grupo === "resultados" ? CLAVE.resultados : "";
+    : ind.grupo === "hospitales" ? CLAVE.hospitales : ind.grupo === "resultados" ? CLAVE.resultados : esCribado(ind) ? CLAVE.cribado : "";
   const pintarClave = (el, html) => { if (!el) return; el.innerHTML = html; el.hidden = !html; };
   const esMedicinaFamilia = (ind) => ind.fuente === "medicinaFamilia";
   const esComparacionSueldos = (ind) => esGuardia(ind) || esMedicinaFamilia(ind);
@@ -739,7 +741,9 @@ export function iniciar(DATA: DatosApp): void {
     if (!o.length) return { out, top, bot };
     if (esRetribucion(ind)) return { out, top, bot };
     if (esEstimacion(ind)) {
-      const resumen = esCribado(ind)
+      const resumen = ind.fuente === "esde_mama"
+        ? "de las mujeres de 50 a 69 años respondió que se había hecho una mamografía en los dos años anteriores."
+        : esCribado(ind)
         ? "de las personas de 50 a 69 años respondió que se había hecho la prueba en los dos años anteriores."
         : "de la población de 16 años o más declaró una necesidad de atención médica sin cubrir por coste, lista de espera o distancia.";
       out.push({ k: `España en ${periodo(ind, anio)}`, t: `El <strong>${fmt(ind.espana[indice(ind, anio)], u)}</strong> ${resumen}` });
@@ -957,7 +961,7 @@ export function iniciar(DATA: DatosApp): void {
     }
     const fechaMovil = enCambio ? `Cambio ${fechaGrafico(ind, S.desde)} → ${fechaGrafico(ind, anio)}` : fechaGrafico(ind, anio);
     const contextoMovil = enEuros(ind) ? S.real ? `En euros de ${ULT}` : enCambio ? "En euros de cada año" : `En euros de ${anio}`
-      : esCribado(ind) ? "Encuesta, 50 a 69 años · últimos dos años"
+      : esCribado(ind) ? `Encuesta, ${ind.fuente === "esde_mama" ? "mujeres de " : ""}50 a 69 años · últimos dos años`
       : esECV(ind) ? "Estimación de encuesta"
       : esRetribucion(ind) ? "5 años de servicio, sin guardias ni carrera"
       : ind.grupo === "opinion" ? "Encuesta con margen de error"
@@ -1159,7 +1163,7 @@ export function iniciar(DATA: DatosApp): void {
     if (ind.grupo === "espera") return ["Listas de espera del SNS (SISLE-SNS)", pie("f-listas")];
     if (esECV(ind)) return ["Encuesta de Condiciones de Vida (INE)", DATA.accesoReingresos.acceso.tabla];
     if (esVacuna(ind)) return ["SIVAMIN (Sanidad)", DATA.prevencion.vacunacion.fuente];
-    if (esCribado(ind)) return [`Encuesta de Salud de España ${anio} (INE)`, DATA.prevencion.cribado.tablas.find((t) => t.anio === anio).url];
+    if (esCribado(ind)) return [`Encuesta de Salud de España ${anio} (INE)`, datosCribado(ind).tablas.find((t) => t.anio === anio).url];
     if (ind.grupo === "opinion") return ["Barómetro Sanitario (Sanidad y CIS)", DATA.barometro.fuentes.serie.url];
     if (ind.fuente === "rae") return ["RAE-CMBD (Sanidad)", DATA.accesoReingresos.reingresos.perfil];
     if (esPQI(ind)) return ["RAE-CMBD, iCMBD (PQI 92)", DATA.hospitalizacionesEvitables.fuente];
@@ -1445,6 +1449,14 @@ export function iniciar(DATA: DatosApp): void {
       return `<p><b>Qué mide.</b> Personas de 50 a 69 años que declararon haberse hecho una prueba de sangre oculta en heces en los dos años anteriores. La pregunta recoge pruebas realizadas por cualquier motivo. La cobertura de un programa de cribado requiere conocer las invitaciones y la participación en ese programa.</p>
         <p><b>Cómo se calcula.</b> Sumamos las respuestas «en los últimos 12 meses» y «hace entre 1 y menos de 2 años». Dividimos por el total de personas con respuesta, usando los recuentos ponderados que publica el INE.</p>
         <p><b>Cómo comparar.</b> Las estimaciones se muestran por orden alfabético. El INE publica los recuentos de cada respuesta; las tablas no incluyen intervalos de confianza para la estimación de los dos años. La evolución entre 2023 y 2025 es descriptiva.</p>
+        <p>${fuentes} · <a href="${metodologia}">Metodología de la encuesta de 2025</a>.</p>`;
+    }
+    if (fuente === "esde_mama") {
+      const { tablas, metodologia } = DATA.prevencion.mamografia;
+      const fuentes = tablas.map((t) => `<a href="${t.url}">INE, tabla de ${t.anio}</a>`).join(" · ");
+      return `<p><b>Qué mide.</b> Mujeres de 50 a 69 años que declararon haberse hecho una mamografía en los dos años anteriores, por cualquier motivo y en la sanidad pública o privada. Es la definición del indicador «Mamografía» de los Indicadores Clave del SNS. No es la participación en el programa de cribado de cáncer de mama: para eso hacen falta las invitaciones y las pruebas del programa.</p>
+        <p><b>Cómo se calcula.</b> La respuesta «en los últimos 2 años» dividida por el total de mujeres con respuesta, usando los recuentos ponderados que publica el INE. La cifra de España de 2023 coincide con la de los Indicadores Clave del SNS (68,0 %).</p>
+        <p><b>Cómo comparar.</b> Las estimaciones se muestran por orden alfabético. Las tablas no incluyen intervalos de confianza por comunidad, y con pocas entrevistas por comunidad los cambios entre 2023 y 2025 pueden deberse en parte al azar de la muestra: la evolución es descriptiva.</p>
         <p>${fuentes} · <a href="${metodologia}">Metodología de la encuesta de 2025</a>.</p>`;
     }
     if (fuente === "icmbd") {
@@ -2705,7 +2717,7 @@ export function iniciar(DATA: DatosApp): void {
 
   const tarjetaFicha = (titulo, valor, unidad, detalle = "", referencia = "") => `<div class="ctx"><div class="ctx-t">${esc(titulo)}</div><div class="ctx-v">${fmt(valor, unidad)}</div>${detalle ? `<div class="ctx-d">${esc(detalle)}</div>` : ""}${referencia ? `<div class="ctx-ref">España · <strong>${esc(referencia)}</strong></div>` : ""}</div>`;
   const prevencionFicha = (id) => DATA.inds.filter((i) => i.grupo === "prevencion").map((i) =>
-    tarjetaFicha(i.corto, dato(i, id, ultimo(i)), i.unidad, `${ultimo(i)} · ${esVacuna(i) ? "cobertura de vacunación" : "encuesta, 50 a 69 años"}`, fmt(i.espana.at(-1), i.unidad))).join("");
+    tarjetaFicha(i.corto, dato(i, id, ultimo(i)), i.unidad, `${ultimo(i)} · ${esVacuna(i) ? "cobertura de vacunación" : i.fuente === "esde_mama" ? "encuesta, mujeres de 50 a 69 años" : "encuesta, 50 a 69 años"}`, fmt(i.espana.at(-1), i.unidad))).join("");
   const notasPrevencionFicha = `<p class="extra"><a href="#metodo-prevencion">Fuentes y metodología de Prevención</a>.</p>`;
 
   function renderCiudad(id) {
@@ -2947,7 +2959,7 @@ export function iniciar(DATA: DatosApp): void {
       ${tema("prevencion", "Prevención", `
         ${meta("SIVAMIN (Sanidad)", "Encuesta de Salud de España (INE y Sanidad)")}
         ${defs("prevencion", "prevencion")}
-        ${plegable("m-prevencion-notas", "Fuentes y notas", notasRecursos("sivamin") + notasRecursos("esde"))}`)}
+        ${plegable("m-prevencion-notas", "Fuentes y notas", `<h4 class="notas-t">Triple vírica</h4>${notasRecursos("sivamin")}<h4 class="notas-t">Prueba de detección colorrectal</h4>${notasRecursos("esde")}<h4 class="notas-t">Mamografía</h4>${notasRecursos("esde_mama")}`)}`)}
 
       ${tema("resultados", "Resultados en salud", `
         ${meta("INE · Indicadores Demográficos Básicos y Movimiento Natural de la Población", "Sanidad · años de vida saludable")}

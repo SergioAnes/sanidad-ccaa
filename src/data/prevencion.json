@@ -318,5 +318,106 @@
       }
     ],
     "metodologia": "https://www.ine.es/metodologia/t15/esde25_meto.pdf"
+  },
+  "mamografia": {
+    "anios": [
+      2023,
+      2025
+    ],
+    "valor": {
+      "AN": [
+        64.7,
+        74.9
+      ],
+      "AR": [
+        73.8,
+        75.1
+      ],
+      "AS": [
+        73.6,
+        75.6
+      ],
+      "IB": [
+        62.7,
+        71.5
+      ],
+      "CN": [
+        68.0,
+        73.9
+      ],
+      "CB": [
+        61.7,
+        76.1
+      ],
+      "CL": [
+        67.4,
+        71.5
+      ],
+      "CM": [
+        79.9,
+        76.8
+      ],
+      "CT": [
+        64.9,
+        70.6
+      ],
+      "VC": [
+        61.4,
+        72.9
+      ],
+      "EX": [
+        78.5,
+        68.7
+      ],
+      "GA": [
+        83.5,
+        77.6
+      ],
+      "MD": [
+        65.7,
+        75.0
+      ],
+      "MC": [
+        79.6,
+        73.6
+      ],
+      "NC": [
+        74.0,
+        76.4
+      ],
+      "PV": [
+        69.8,
+        72.8
+      ],
+      "RI": [
+        66.4,
+        75.4
+      ]
+    },
+    "espana": [
+      68.0,
+      73.7
+    ],
+    "ciudades": {
+      "CE": [
+        57.3,
+        56.0
+      ],
+      "ML": [
+        20.2,
+        59.2
+      ]
+    },
+    "tablas": [
+      {
+        "anio": 2023,
+        "url": "https://www.ine.es/jaxi/Tabla.htm?tpx=71935&L=0"
+      },
+      {
+        "anio": 2025,
+        "url": "https://www.ine.es/jaxi/Tabla.htm?tpx=81227&L=0"
+      }
+    ],
+    "metodologia": "https://www.ine.es/metodologia/t15/esde25_meto.pdf"
   }
 }

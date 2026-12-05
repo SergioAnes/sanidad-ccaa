@@ -1,4 +1,11 @@
-"""Extrae los indicadores de prevención de las tablas oficiales del INE y Sanidad."""
+"""Extrae los indicadores de prevención de las tablas oficiales del INE y Sanidad.
+
+- Triple vírica (2.ª dosis): INCLASNS 60 (SIVAMIN).
+- Prueba de sangre oculta en heces, 50 a 69 años: Encuesta de Salud de España (INE), tablas 71927 (2023) y 81219 (2025).
+- Mamografía en el periodo recomendado, mujeres de 50 a 69 años: misma encuesta, tablas 71935 (2023) y 81227 (2025).
+  «En los últimos 2 años» ÷ (total − «No consta»), la definición del INCLASNS 3140 (Mamografía); 2023 se comprueba con
+  su cifra de España (68,0 %).
+"""
 
 from __future__ import annotations
 
@@ -16,6 +23,8 @@ IDS = [c for c, _ in ORDEN]
 CIUDADES_IDS = [c for c, _ in CIUDADES]
 TERRITORIOS = [*IDS, *CIUDADES_IDS, "ES"]
 TABLAS_CRIBADO = {2023: 71927, 2025: 81219}
+TABLAS_MAMOGRAFIA = {2023: 71935, 2025: 81227}
+ULTIMOS_2 = "En los últimos 2 años"
 PRIMER_ANIO = "En los últimos 12 meses"
 SEGUNDO_ANIO = "Hace 1 año o más pero menos de 2 años"
 CODIGOS_INCLASNS = dict(zip(TERRITORIOS, [30, 31, 32, *range(34, 51)], strict=True))
@@ -94,7 +103,44 @@ def cribado() -> dict:
     }
 
 
+def mamografia() -> dict:
+    series = {c: [] for c in TERRITORIOS}
+    for anio, numero in TABLAS_MAMOGRAFIA.items():
+        f = INE / f"mamografia-{numero}.csv"
+        if not f.exists():
+            INE.mkdir(parents=True, exist_ok=True)
+            with urllib.request.urlopen(f"https://www.ine.es/jaxi/files/tpx/csv_bdsc/{numero}.csv", timeout=45) as respuesta:
+                f.write_bytes(respuesta.read())
+        por_territorio = {c: {} for c in TERRITORIOS}
+        with f.open(encoding="utf-8-sig", newline="") as archivo:
+            lector = csv.DictReader(archivo, delimiter=";")
+            if lector.fieldnames != ["COMUNIDAD AUTÓNOMA", "TIEMPO TRANSCURRIDO", "Total"]:
+                raise ValueError(f"Columnas inesperadas en la tabla {numero}: {lector.fieldnames}")
+            for fila in lector:
+                nombre = fila["COMUNIDAD AUTÓNOMA"]
+                c = "ES" if nombre.lower() == "total" else territorio(nombre, incluir_ciudades=True)
+                categoria = fila["TIEMPO TRANSCURRIDO"]
+                if c not in por_territorio or categoria in por_territorio[c]:
+                    raise ValueError(f"Territorio desconocido o fila duplicada: {nombre}, {categoria}, {anio}")
+                por_territorio[c][categoria] = float(fila["Total"].replace(".", "").replace(",", "."))
+        for c, datos in por_territorio.items():
+            conocidos = datos["Total"] - datos["No consta"]
+            # Las categorías (últimos 2 años, 2 a 3 años, 3 o más, nunca, no consta) deben sumar el total.
+            if not 0 <= datos[ULTIMOS_2] <= conocidos or abs(sum(v for k, v in datos.items() if k != "Total") - datos["Total"]) > 0.5:
+                raise ValueError(f"Las categorías de mamografía no cuadran: {c}, {anio}")
+            series[c].append(round(datos[ULTIMOS_2] / conocidos * 100, 1))
+    if series["ES"][0] != 68.0:
+        raise ValueError("El dato de 2023 no coincide con el 68,0 % del INCLASNS (indicador 3140, Mamografía)")
+    return {
+        "anios": list(TABLAS_MAMOGRAFIA), "valor": {c: series[c] for c in IDS}, "espana": series["ES"],
+        "ciudades": {c: series[c] for c in CIUDADES_IDS},
+        "tablas": [{"anio": a, "url": f"https://www.ine.es/jaxi/Tabla.htm?tpx={t}&L=0"} for a, t in TABLAS_MAMOGRAFIA.items()],
+        "metodologia": "https://www.ine.es/metodologia/t15/esde25_meto.pdf",
+    }
+
+
 if __name__ == "__main__":
-    datos = {"vacunacion": vacunacion(), "cribado": cribado()}
+    datos = {"vacunacion": vacunacion(), "cribado": cribado(), "mamografia": mamografia()}
     SALIDA.write_text(json.dumps(datos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Escrito {SALIDA.relative_to(RAIZ)}\nCribado en España: {datos['cribado']['espana']}")
+    print(f"Mamografía en España: {datos['mamografia']['espana']}")

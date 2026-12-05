@@ -294,7 +294,7 @@ export type IndApp =
       id: string; grupo: "primaria" | "hospitales" | "resultados" | "prevencion" | "sueldos"; corto: string; nombre: string; unidad: Unidad; desc: string;
       anios: number[]; serie: Record<string, (number | null)[]>;
       /** Fuente, unidad en palabras y qué representa «España» en este indicador */
-      fuente: "siap" | "siae" | "ine" | "rae" | "sanidad" | "icmbd" | "sivamin" | "esde" | "retribuciones" | "guardias" | "medicinaFamilia"; que: string; espanaTxt: string;
+      fuente: "siap" | "siae" | "ine" | "rae" | "sanidad" | "icmbd" | "sivamin" | "esde" | "esde_mama" | "retribuciones" | "guardias" | "medicinaFamilia"; que: string; espanaTxt: string;
       /** Serie nacional, según el ámbito de la fuente */
       espana: (number | null)[];
     }
@@ -348,6 +348,7 @@ export type DatosApp = {
   prevencion: {
     vacunacion: Pick<typeof prevencionJson.vacunacion, "fuente" | "plan" | "objetivo">;
     cribado: Pick<typeof prevencionJson.cribado, "tablas" | "metodologia">;
+    mamografia: Pick<typeof prevencionJson.mamografia, "tablas" | "metodologia">;
   };
   ingesa: typeof ingesaJson;
   recursos: {
@@ -454,7 +455,7 @@ function hospitalizacionesEvitables(): IndApp {
 }
 
 function prevencion(): IndApp[] {
-  const { vacunacion: v, cribado: c } = prevencionJson;
+  const { vacunacion: v, cribado: c, mamografia: m } = prevencionJson;
   return [
     {
       id: "prev_triple_virica", grupo: "prevencion", fuente: "sivamin", unidad: "pct",
@@ -469,6 +470,13 @@ function prevencion(): IndApp[] {
       desc: "Estimación de la Encuesta de Salud de España para personas de 50 a 69 años. El porcentaje se calcula sobre quienes respondieron a la pregunta, con los recuentos ponderados que publica el INE.",
       que: "que declara haberse hecho la prueba", espanaTxt: "estimación de la encuesta para España",
       anios: c.anios, serie: { ...c.valor, ...c.ciudades }, espana: c.espana,
+    },
+    {
+      id: "prev_mamografia", grupo: "prevencion", fuente: "esde_mama", unidad: "pct",
+      corto: "Mamografía en los últimos dos años", nombre: "Mujeres de 50 a 69 años con una mamografía en los últimos dos años",
+      desc: "Estimación de la Encuesta de Salud de España para mujeres de 50 a 69 años: las que declaran haberse hecho una mamografía en los dos años anteriores, por cualquier motivo y en la sanidad pública o privada. El porcentaje se calcula sobre quienes respondieron, con los recuentos ponderados que publica el INE.",
+      que: "que declara haberse hecho una mamografía", espanaTxt: "estimación de la encuesta para España",
+      anios: m.anios, serie: { ...m.valor, ...m.ciudades }, espana: m.espana,
     },
   ];
 }
@@ -587,6 +595,7 @@ export function construirDatos(valores: Valor[] = VALORES): DatosApp {
     prevencion: {
       vacunacion: { fuente: prevencionJson.vacunacion.fuente, plan: prevencionJson.vacunacion.plan, objetivo: prevencionJson.vacunacion.objetivo },
       cribado: { tablas: prevencionJson.cribado.tablas, metodologia: prevencionJson.cribado.metodologia },
+      mamografia: { tablas: prevencionJson.mamografia.tablas, metodologia: prevencionJson.mamografia.metodologia },
     },
     ingesa: ingesaJson,
     recursos: {

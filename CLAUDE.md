@@ -118,6 +118,12 @@ Proyecto: web estática (Next.js + TypeScript) que compara datos sanitarios púb
   anual del INE = defunciones / nacimientos en cada comunidad y año; España 2025 = nota de prensa (18/11/2026). Aviso
   visible: no dependen solo de la sanidad. Ceuta y Melilla: el INE las publica, pero la web compara las 17. Mortalidad
   tratable y prevenible: Eurostat solo da España; calcularla solo si se reproduce su cifra nacional.
+- `src/data/prevencion.json` (tema «Prevención») se genera con `python scripts/extraer_prevencion.py`: triple vírica (INCLASNS 60),
+  prueba de sangre oculta en heces y mamografía (Encuesta de Salud de España del INE, 2023 y 2025; mamografía: tablas
+  71935 y 81227, «en los últimos 2 años» ÷ respuestas, definición del INCLASNS 3140; España 2023 = 68,0 %). Son encuestas:
+  sin puestos ni margen de error publicado; no es la participación en el programa de cribado. Gripe en mayores de 65
+  (pendiente): el INCLASNS 217 coincide con la tabla oficial de 2016-2017, pero 2024 baja 7 puntos en España y Cataluña
+  20; contrastar antes con el SIVAMIN (Power BI, sin descarga directa).
 - `src/data/listas-espera.json` se genera con `python scripts/extraer_sisle.py` a partir de los PDF
   `datos-originales/Datos_ccaa_*.pdf` del SISLE-SNS. No editarlo a mano. Para cada corte busca solo su informe
   nacional (`LISTAS_PUBLICACION_*.pdf`, la versión rectificada si la hay) y comprueba con él los totales.

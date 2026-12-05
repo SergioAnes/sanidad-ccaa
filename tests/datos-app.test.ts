@@ -292,6 +292,17 @@ describe("datos de la interfaz", () => {
     expect(Object.keys(cribado.serie)).toHaveLength(19);
   });
 
+  it("mamografía: encuesta de 2023 y 2025, España 2023 igual al INCLASNS (68,0 %)", () => {
+    const mama = d.inds.find((i) => i.id === "prev_mamografia");
+    if (mama?.grupo !== "prevencion") throw new Error("falta la mamografía");
+    expect(mama.fuente).toBe("esde_mama");
+    expect(mama.anios).toEqual([2023, 2025]);
+    expect(mama.espana[0]).toBe(68.0);
+    expect(Object.keys(mama.serie)).toHaveLength(19);
+    for (const v of Object.values(mama.serie).flat()) if (v != null) expect(v).toBeGreaterThan(0), expect(v).toBeLessThanOrEqual(100);
+    expect(d.prevencion.mamografia.tablas.map((t) => t.url).join(" ")).toMatch(/71935.*81227/);
+  });
+
   it("el gasto ajustado por edad es una variante de gasto_hab, sin tarjeta propia y desde 2013", () => {
     expect(d.inds.some((i) => i.id === "gasto_hab_edad")).toBe(false);
     expect(d.edad?.anios[0]).toBe(2013);
