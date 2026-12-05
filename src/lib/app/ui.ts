@@ -522,7 +522,7 @@ export function iniciar(DATA: DatosApp): void {
           <button type="button" data-e="0" aria-pressed="${!S.edad}">Por habitante</button>
           <button type="button" data-e="1" aria-pressed="${S.edad}">Ajustado por edad</button>
         </div><span>${S.edad
-          ? `Corrige que unas comunidades tienen más población mayor, que necesita más atención. Desde ${EDAD.anios[0]}.`
+          ? `Corrige que unas comunidades tienen más población mayor, que necesita más atención. Desde ${EDAD.anios[0]}. Solo para el gasto total: los pesos oficiales por edad miden la necesidad de atención en conjunto, no la de cada partida.`
           : "El dato oficial. Las comunidades con más población mayor necesitan gastar más por habitante."}</span>
         ${plegable("edad-como", "¿Cómo se calcula?", textoEdadCorto())}</div>` : "");
     cont.querySelectorAll(".real button[data-r]").forEach((b) => b.onclick = () => { S.real = b.dataset.r === "1"; render(); });
@@ -2984,7 +2984,7 @@ export function iniciar(DATA: DatosApp): void {
           <li>Los pesos por edad de la ley se calcularon con datos de 2001. En 2026 se aprobó un nuevo modelo de financiación con 20 tramos de edad y pesos actualizados; los cambiaremos cuando se publiquen.</li>
           <li>La población equivalente solo cuenta a quien atiende el servicio de salud de cada comunidad (por ejemplo, no a los mutualistas que eligieron una aseguradora privada). Por eso el ajuste corrige la edad y también la población que de verdad atiende cada servicio de salud.</li>
           <li>Solo corrige la edad. No tiene en cuenta otras diferencias, como la dispersión de la población, los costes o la insularidad.</li>
-          <li>Se aplica al gasto total por habitante, no a la farmacia ni a los conciertos, que tienen su propia relación con la edad.</li>
+          <li>Solo se aplica al gasto total por habitante. Los pesos por edad de la ley miden la necesidad de atención sanitaria en conjunto, no la de cada partida: no sirven para la farmacia, los conciertos ni la inversión, que tienen su propia relación con la edad (o ninguna). En los porcentajes (peso de los conciertos, de primaria o de hospitales) el ajuste no cambiaría nada, porque afectaría igual a la parte y al total.</li>
         </ul>`)}`) : ""}
 
       ${tema("comparar", "Comparar comunidades", `
