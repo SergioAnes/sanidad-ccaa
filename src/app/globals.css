@@ -536,3 +536,9 @@ dialog.ajustes::backdrop { background: rgb(0 0 0 / 0.4); }
   .tabla-guardias-territorios .neg { font-size: 0.74rem; }
   .tabla-guardias-territorios .dato-provisional { font-size: 0.7rem; }
 }
+
+/* Recuadro de color con el aviso clave de cada tema (Datos, ficha y gasto frente a espera). Uno por tema. */
+.clave-tema { background: var(--note-bg); border: 1px solid color-mix(in srgb, var(--note) 35%, transparent); border-left: 4px solid var(--note);
+  border-radius: 10px; padding: 9px 12px; margin: 8px 0 12px; font-size: 0.86rem; line-height: 1.45; color: var(--fg); max-width: 75ch; }
+.clave-tema[hidden] { display: none; }
+.clave-tema b { color: var(--fg); }
