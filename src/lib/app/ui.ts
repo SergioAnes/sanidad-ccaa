@@ -185,7 +185,23 @@ export function iniciar(DATA: DatosApp): void {
   // publica el Ministerio en «Principales resultados» (tabla 5). Solo para explicar la diferencia con la media simple.
   const GASTO_HAB_CONJUNTO = { 2024: 1958 };
   const media = (o) => { const v = Object.values(o).filter((x) => x != null); return v.reduce((a, b) => a + b, 0) / v.length; };
+  // Notas al pie del SISLE: la del RD 1039/2011 acompaña a las cinco operaciones con tiempo máximo garantizado; la de los
+  // pacientes sin cita que superan 60 días, al porcentaje de más de 60 días en consultas.
+  const PROCESOS_RD1039 = new Set(["cardiaca_valvular", "bypass_coronario", "catarata", "protesis_cadera", "protesis_rodilla"]);
+  const notaSISLEAplica = (texto, ind) => /^RD 1039/.test(texto) ? ind.tipo === "procesos" && PROCESOS_RD1039.has(ind.campo)
+    : /60 días/.test(texto) ? ind.id.split("@")[0] === "c_pct" : true;
+  const RD1039_TXT = "El Real Decreto 1039/2011 fija un tiempo máximo de espera garantizado de 180 días para cinco operaciones: cirugía cardiaca valvular y coronaria, cataratas y prótesis de cadera y de rodilla.";
+  const listaY = (l) => l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} y ${l.at(-1)}`;
   function ordenados(o) { return IDS.filter((id) => o[id] != null).sort((a, b) => o[b] - o[a]); }
+  // Extremos de un cambio dichos según el signo: «el cambio más alto» confunde cuando todos bajan (−80 % sería «el más alto»).
+  // a/b: comunidades con el valor más alto y más bajo; va/vb: sus cambios; ta/tb: los mismos ya formateados (HTML).
+  function extremosCambio(a, va, ta, b, vb, tb) {
+    if (va > 0 && vb > 0) return `Sube en todas las comunidades con datos: la que más, ${a} (${ta}); la que menos, ${b} (${tb})`;
+    if (va < 0 && vb < 0) return `Baja en todas las comunidades con datos: la que menos, ${a} (${ta}); la que más, ${b} (${tb})`;
+    const alta = va > 0 ? `La que más sube es ${a} (${ta})` : `${a} no cambia (${ta})`;
+    const baja = vb < 0 ? `la que más baja, ${b} (${tb})` : `${b} no cambia (${tb})`;
+    return `${alta}; ${baja}`;
+  }
   // Años provisionales: solo los del gasto (la EGSP). Sin indicador, se mira el que se está viendo.
   const esProv = (anio, ind = IND[S.indP]) => (!ind || ind.grupo === "gasto") && DATA.prov.includes(anio);
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -753,7 +769,7 @@ export function iniciar(DATA: DatosApp): void {
       // Camas: si en el periodo hay camas que cambian de clasificación (pública/privada), se avisa junto al dato.
       const recl = (id) => esRecurso(ind) && ind.unidad === "camas_mil" ? DATA.recursos.reclasificaciones.filter((x) => x.ccaa === id && x.anio > base0(ind) && x.anio <= anio) : [];
       const conRecl = (id) => recl(id).length ? `; incluye camas que en ${recl(id).map((x) => x.anio).join(" y ")} pasan a contarse en otra red` : "";
-      out.push({ k: `Cambio de ${base0(ind)} a ${anio}${sinInfl(ind) ? ", descontada la inflación" : ""}`, t: `El cambio más alto es el de <strong>${NOMBRE[a]}</strong> (${f(cambio[a])}${conRecl(a)}); el más bajo, el de <strong>${NOMBRE[b]}</strong> (${f(cambio[b])}${conRecl(b)}).` });
+      out.push({ k: `Cambio de ${base0(ind)} a ${anio}${sinInfl(ind) ? ", descontada la inflación" : ""}`, t: `${extremosCambio(`<strong>${NOMBRE[a]}</strong>`, cambio[a], `${f(cambio[a])}${conRecl(a)}`, `<strong>${NOMBRE[b]}</strong>`, cambio[b], `${f(cambio[b])}${conRecl(b)}`)}.` });
     }
     return { out, top, bot };
   }
@@ -902,11 +918,11 @@ export function iniciar(DATA: DatosApp): void {
       $("#p-titulo").textContent = `${ind.nombre}: cuánto ha cambiado de ${periodo(ind, S.desde)} a ${periodo(ind, anio)}${sinCambio && anioSin ? `: ${anioSin}, ${sinDatosTxt(ind, anioSin)}` : ""}`;
       const extremos = mapa.vals[top] === mapa.vals[bot]
         ? `Mismo cambio en las ${mo.length} comunidades con datos comparables (${fmt(mapa.vals[top], mapa.ind.unidad)})`
-        : `El cambio más alto es el de ${NOMBRE[top]} (${fmt(mapa.vals[top], mapa.ind.unidad)}) y el más bajo, el de ${NOMBRE[bot]} (${fmt(mapa.vals[bot], mapa.ind.unidad)})`;
+        : extremosCambio(NOMBRE[top], mapa.vals[top], fmt(mapa.vals[top], mapa.ind.unidad), NOMBRE[bot], mapa.vals[bot], fmt(mapa.vals[bot], mapa.ind.unidad));
       $("#p-sub").textContent = !comparar(ind, S.desde, anio)
         ? "Sin cambios comparables para los cortes seleccionados. Consulta las notas del informe bajo el gráfico."
         : !mo.length ? "Ninguna comunidad tiene valores que permitan calcular el cambio entre los dos cortes."
-        : `${extremos}${infl ? `, ${infl}` : ""}.${esPQI(ind) ? " Cambio de la tasa por 10.000 habitantes, según la ubicación del hospital." : ""}${esProv(anio) || esProv(S.desde) ? ` Los datos de ${[S.desde, anio].filter(esProv).join(" y ")} son provisionales.` : ""} Pulsa una comunidad para elegirla como la tuya.`;
+        : `${extremos}${infl ? `, ${infl}` : ""}.${esPQI(ind) ? " Cambio de la tasa por 10.000 habitantes, según la ubicación del hospital." : ""}${esProv(anio) || esProv(S.desde) ? ` Los datos de ${[S.desde, anio].filter((a) => esProv(a)).join(" y ")} son provisionales.` : ""} Pulsa una comunidad para elegirla como la tuya.`;
     } else if (esRetribucion(ind)) {
       $("#p-titulo").textContent = ind.nombre;
       $("#p-sub").textContent = `${perfilRetribucion} Tablas del ${corteRetribucion}. Pulsa una comunidad para elegirla como la tuya.`;
@@ -1246,7 +1262,12 @@ export function iniciar(DATA: DatosApp): void {
     const cortesConNotas = ind.grupo === "espera"
       ? (S.vistaE === "evolucion" ? CORTES : S.modo === "cambio" ? CORTES.slice(S.desde, anio + 1) : [CORTES[anio]])
       : [];
-    const notasSISLE = cortesConNotas.flatMap((c) => c.notas.map((texto) => ({ fecha: c.fecha, texto })));
+    // Cada nota del SISLE solo donde se aplica, y una vez aunque se repita en varios cortes.
+    const notasSISLE = [];
+    for (const c of cortesConNotas) for (const texto of c.notas.filter((t) => notaSISLEAplica(t, ind))) {
+      const ya = notasSISLE.find((n) => n.texto === texto);
+      if (ya) ya.fechas.push(c.fecha); else notasSISLE.push({ texto, fechas: [c.fecha] });
+    }
     // Notas de la web sobre un corte (erratas corregidas con el informe nacional, diferencias de cálculo): no son del Ministerio.
     const notasWeb = cortesConNotas.flatMap((c) => c.avisos
       .filter((a) => a.tipo === ind.tipo && (!a.medida || a.medida === ind.medida) && (!a.campo || a.campo === (ind.campo || "total")))
@@ -1263,12 +1284,12 @@ export function iniciar(DATA: DatosApp): void {
     const cuerpo = `<p>${esc(ind.desc)}</p>` + (ind.grupo === "opinion" ? notasOpinion(ind) : esRecurso(ind) ? notasRecursos(ind.fuente) : "") +
       (cambioDefinicion ? '<p>Hasta junio de 2024 el indicador se refería a pacientes con cita asignada. Desde diciembre de 2024 se incluyen pacientes sin cita que ya superaban 60 días en el registro. El cambio entre ambas definiciones no se calcula. <a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/docs/Datos_ccaa_dic2024.pdf#page=8">Informe de diciembre de 2024</a>.</p>' : "") +
       (consulta2023 ? '<p>En junio de 2023, el informe de consultas repite los recuentos, tiempos medios y porcentajes de diciembre de 2022, aunque publica tasas distintas. Se muestran las cifras de la fuente y se omiten los cambios que usan ese corte. <a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/ListaEsperaInfAntCCAA.htm">Informes del Ministerio</a>.</p>' : "") +
-      notasSISLE.map((n) => `<p><b>Nota del Ministerio (${n.fecha}):</b> ${esc(n.texto)}</p>`).join("") +
+      notasSISLE.map((n) => `${/^RD 1039/.test(n.texto) ? `<p>${RD1039_TXT}</p>` : ""}<p><b>Nota del Ministerio (${listaY(n.fechas)}):</b> ${esc(n.texto)}</p>`).join("") +
       notasWeb.map((n) => `<p><b>Nota sobre los datos (${n.fecha}):</b> ${esc(n.texto)} <a href="#metodo-espera">Más información</a>.</p>`).join("") +
       notasAnio.map((n) => `<p><b>Nota del Ministerio (${esc(NOMBRE[n.ccaa])}, ${n.anio}):</b> ${esc(n.texto)}</p>`).join("") +
       (avisosV.length ? `<p><b>${S.modo === "cambio" ? `Variaciones inusuales entre ${S.desde} y ${anio} que influyen en el crecimiento` : `Variación inusual en ${anio}`}:</b></p><ul>${avisosV.map((a) => `<li>${esc(textoAviso(a))}</li>`).join("")}</ul><p><a href="#metodo-calidad">Cómo las detectamos</a>.</p>` : "") +
       (ccEnt.length ? `<p><b>Entre ${S.desde} y ${anio} cambió la lista de entidades que cuenta la estadística</b> en ${ccEnt.map((k) => esc(NOMBRE[k])).join(", ")}. ${esc(AVISO_ENTIDADES)} Detalle en la ficha de cada comunidad. <a href="#metodo-entidades">Más información</a>.</p>` : "") +
-      (S.vistaE !== "evolucion" && !esRetribucion(ind) ? `<p><b>Ceuta y Melilla.</b> ${esVidaSaludable(ind) ? "Sanidad publica el dato de las dos ciudades en conjunto." : esECV(ind) || ind.fuente === "rae" || esPQI(ind) || ind.grupo === "resultados" || ind.grupo === "prevencion" ? "La fuente publica sus cifras. El mapa y los gráficos muestran las 17 comunidades." : ind.grupo === "gasto" ? AVISO_GASTO : ind.grupo === "opinion" ? AVISO_OPINION_CIUDADES : esRecurso(ind) ? AVISO_RECURSOS_CIUDADES : AVISO_CIUDADES} <a href="#comunidad-ce">Ficha de Ceuta</a> · <a href="#comunidad-ml">Ficha de Melilla</a>.</p>` : "");
+      (S.vistaE !== "evolucion" && !esRetribucion(ind) ? `<p><b>Ceuta y Melilla.</b> ${esVidaSaludable(ind) ? "Sanidad publica el dato de las dos ciudades en conjunto." : esECV(ind) || ind.fuente === "rae" || esPQI(ind) || ind.grupo === "resultados" || ind.grupo === "prevencion" ? "La fuente publica sus cifras. El mapa y los gráficos muestran las 17 comunidades." : ind.grupo === "gasto" ? AVISO_GASTO : ind.grupo === "opinion" ? AVISO_OPINION_CIUDADES : esRecurso(ind) ? avisoRecursosCiudades(ind) : AVISO_CIUDADES} <a href="#comunidad-ce">Ficha de Ceuta</a> · <a href="#comunidad-ml">Ficha de Melilla</a>.</p>` : "");
     const sinDatoVerificado = esRetribucion(ind) ? sinDato.filter((id) => !DATA.retribuciones.provisionales[id]) : sinDato;
     const conProvisional = esRetribucion(ind) ? sinDato.filter((id) => DATA.retribuciones.provisionales[id]) : [];
     $("#e-nota").innerHTML = (sinDatoVerificado.length ? esRetribucion(ind) ? avisoSinDato(sinDatoVerificado, "retribucion") : `Sin dato en la fuente: ${sinDatoVerificado.map((id) => esc(NOMBRE[id])).join(", ")}.` : "") +
@@ -1373,7 +1394,7 @@ export function iniciar(DATA: DatosApp): void {
       <p><b>Para contrastar las cifras:</b> ${fuentesOpinion()}</p>`;
   }
   // ---------- Recursos (profesionales de atención primaria, SIAP) ----------
-  const AVISO_RECURSOS_CIUDADES = "En el SIAP, Ceuta y Melilla van juntas (las gestiona el INGESA), así que no se pueden mostrar por separado.";
+  const avisoRecursosCiudades = (ind) => `En ${ind.grupo === "hospitales" ? "la estadística de hospitales (SIAE)" : "el SIAP"}, Ceuta y Melilla van juntas (las gestiona el INGESA), así que no se pueden mostrar por separado.`;
   function notasRecursos(fuente = "siap") {
     if (fuente === "retribuciones") return notasRetribuciones();
     const R = DATA.recursos;
@@ -1450,12 +1471,17 @@ export function iniciar(DATA: DatosApp): void {
     return `<p><b>Médicos y enfermería.</b> Profesionales de los hospitales de la red pública por 1.000 habitantes, desde 2016 (antes, las tablas no separan la red pública por comunidad). Es personal con contrato con el hospital: no cuenta los residentes (MIR) ni los «colaboradores», que trabajan sin contrato con él y son sobre todo de hospitales privados (en 2023, unos 36.000 en los privados frente a unos 3.900 en los públicos); por eso no damos la cifra de públicos y privados juntos, que dejaría fuera a buena parte de los médicos de los privados. Enfermería incluye matronas y otras especialidades de enfermería, como la tabla nacional del Ministerio. Cálculo propio: el número de profesionales de cada comunidad por el porcentaje de la red pública, ambos publicados, entre la población de esa misma estadística. En 2023 la tabla de indicadores del Excel viene descolocada y tomamos el porcentaje del informe anual en PDF. Comprobamos que el número entre la población coincide con la tasa publicada, que la suma de las comunidades da el total y que España coincide con las tablas nacionales de evolución (total y red pública). De 2016 a 2020 la columna «Total» de médicos no es la suma de las comunidades (por menos de un 0,2 %); usamos la suma. En 2020 y 2021 la fila del porcentaje de la red pública de médicos viene con una etiqueta equivocada; la leemos por su posición, y el resultado cuadra con las tablas nacionales.${S.length ? ` Cambios de un año al siguiente del 20 % o más: ${S.map((x) => `${esc(NOMBRE[x.ccaa])} ${x.anio}, ${corto(x.indicador)} (de ${fmt(x.valores[0], "prof_mil")} a ${fmt(x.valores[1], "prof_mil")})`).join("; ")}. Las cifras son las oficiales; la fuente no explica estos saltos.` : ""}</p>`;
   }
 
+  // Notas de todo el tema Hospitales (ficha y «Cómo leer los datos»): tres fuentes, cada una bajo su título para que
+  // «Qué cuenta» no se confunda de indicador.
+  const notasHospitales = () => `<h4 class="notas-t">Camas, personal, actividad y equipos (SIAE)</h4>${notasRecursos("siae")}
+    <h4 class="notas-t">Reingresos urgentes a 30 días</h4>${notasRecursos("rae")}
+    <h4 class="notas-t">Hospitalizaciones evitables por enfermedades crónicas</h4>${notasRecursos("icmbd")}`;
   function notasCamas() {
     const R = DATA.recursos, F = R.fuentes.siae, h = IND.hosp_camas_sns;
     const picosDia = (R.picos || []).filter((x) => x.indicador === "hosp_dia"), picosUrg = (R.picos || []).filter((x) => x.indicador === "hosp_urgencias");
-    const rec = R.reclasificaciones.map((x) => `<li>${esc(NOMBRE[x.ccaa])}, ${x.anio}: las camas de la red pública pasan de ${fmt(x.sns[0], "camas_mil")} a ${fmt(x.sns[1], "camas_mil")} por 1.000 habitantes y las totales, de ${fmt(x.total[0], "camas_mil")} a ${fmt(x.total[1], "camas_mil")}.</li>`).join("");
-    return `<p><b>De dónde sale.</b> <a href="${F.url}">${esc(F.texto)}</a> (los años anteriores, en <a href="${F.anteriores}">«Años anteriores»</a>): ${esc(F.ruta)}. Son las tasas que publica el Ministerio, sin cálculo nuestro. Cada año sale de su propia tabla, tal como se publicó; las ediciones posteriores revisan algo algunas cifras (en España, como mucho un 0,7 %). España es la fila «TOTAL» de las tablas, que incluye Ceuta y Melilla.</p>
-      <p><b>Qué cuenta.</b> Las camas en funcionamiento (las que han funcionado de media en el año), en todos los hospitales: agudos, media y larga estancia y salud mental. Se cuentan en la comunidad donde está el hospital, aunque atienda a pacientes de otras comunidades. La red pública incluye los hospitales privados con concierto sustitutorio o de una Red de Utilización Pública; esa definición es la misma desde 2010, por eso la serie empieza ese año.</p>
+    const rec = R.reclasificaciones.map((x) => `<li>${esc(NOMBRE[x.ccaa])}, ${x.anio}: las camas de la red pública pasan de ${fmt(x.sns[0], "camas_mil")} a ${fmt(x.sns[1], "camas_mil")} por 1.000 habitantes y las totales, ${fmt(x.total[0], "camas_mil") === fmt(x.total[1], "camas_mil") ? `se quedan en ${fmt(x.total[1], "camas_mil")}` : `de ${fmt(x.total[0], "camas_mil")} a ${fmt(x.total[1], "camas_mil")}`}.</li>`).join("");
+    return `<p><b>Camas: de dónde sale.</b> <a href="${F.url}">${esc(F.texto)}</a> (los años anteriores, en <a href="${F.anteriores}">«Años anteriores»</a>): ${esc(F.ruta)}. Son las tasas que publica el Ministerio, sin cálculo nuestro. Cada año sale de su propia tabla, tal como se publicó; las ediciones posteriores revisan algo algunas cifras (en España, como mucho un 0,7 %). España es la fila «TOTAL» de las tablas, que incluye Ceuta y Melilla.</p>
+      <p><b>Camas: qué cuenta.</b> Las camas en funcionamiento (las que han funcionado de media en el año), en todos los hospitales: agudos, media y larga estancia y salud mental. Se cuentan en la comunidad donde está el hospital, aunque atienda a pacientes de otras comunidades. La red pública incluye los hospitales privados con concierto sustitutorio o de una Red de Utilización Pública; esa definición es la misma desde 2010, por eso la serie empieza ese año.</p>
       ${rec ? `<p><b>Camas que cambian de clasificación.</b> Total = camas públicas + privadas. Señalamos los años en que las públicas cambian un 10 % o más y las totales menos de un 5 %: son camas que la estadística pasa a contar como públicas (o como privadas). La fuente no explica por qué.</p><ul>${rec}</ul>` : ""}
       <p><b>Cómo lo comprobamos.</b> En cada fila, la población que sale de las camas públicas y la de las totales es la misma; el porcentaje de la red pública cuadra con las camas; la fila «TOTAL» es la suma de las comunidades, y España coincide con las tablas nacionales de evolución del SIAE.${R.etiquetasSiae.length ? ` ${erroresTablas(R.etiquetasSiae)}` : ""}</p>
       <p><b>Ocupación y estancia media.</b> Son de los hospitales de agudos de la red pública (sin larga estancia ni salud mental), tal como los publica el Ministerio en las mismas tablas. Las comprobamos con su relación: ocupación = estancia media × índice de rotación (altas por cama) ÷ 365. Es una media de todo el año y de todas las camas de agudos de la comunidad: los picos de unas semanas o de unas unidades concretas (como las UCI) no se ven en ella. En 2020 la ocupación baja en las 17 comunidades; ese año coincide con la pandemia de COVID-19. La cirugía mayor ambulatoria es el «porcentaje de ambulatorización» de la red pública; lo comprobamos recalculándolo con el número de operaciones con ingreso y sin ingreso de cada fila. Conviene leer las camas, la ocupación, la estancia y la cirugía sin ingreso juntas: pocas camas muy ocupadas no es lo mismo que muchas camas medio vacías, y si los pacientes se van antes a casa, la ocupación baja aunque haya las mismas camas.</p>
@@ -1636,7 +1662,7 @@ export function iniciar(DATA: DatosApp): void {
 
   function contextoRetribuciones() {
     return `<p><b>Productividad y actividad adicional.</b> Los pagos por objetivos dependen de la evaluación. Los programas para reducir demoras pagan por actividad autorizada. En Asturias, un especialista cobra 355,09 € por un módulo de cuatro horas de consultas externas y 473,45 € por uno de demora quirúrgica. Para estimar el ingreso anual habría que conocer los módulos realizados. <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2003-23101#a43">Estatuto Marco</a> · <a href="https://www.asturias.es/bopa/2026/07/10/2026-05964.pdf#page=15">Programas de Asturias</a>.</p>
-      <p><b>Difícil cobertura.</b> Depende de la plaza y puede estar ligada al turno o a la ubicación. Andalucía tiene un programa para hospitales remotos. En Madrid, el complemento por turno fijo de tarde en determinadas plazas de medicina de familia y pediatría es de 533,19 € al mes. <a href="https://www.sspa.juntadeandalucia.es/servicioandaluzdesalud/sites/default/files/sincfiles/wsas-media-sas_normativa_mediafile/2026/resolucion_0021_2026_programas_de_accesibilidad_hospitales_remotosf.pdf">Programa de Andalucía</a> · <a href="https://www.comunidad.madrid/hospital/atencionprimaria/profesionales/medidas-economicas-materia-recursos-humanos-contempladas-plan-integral-mejora">Complementos de Madrid</a>.</p>
+      <p><b>Difícil cobertura.</b> Depende de la plaza y puede estar ligada al turno o a la ubicación. Andalucía tiene un programa para hospitales remotos. <a href="https://www.sspa.juntadeandalucia.es/servicioandaluzdesalud/sites/default/files/sincfiles/wsas-media-sas_normativa_mediafile/2026/resolucion_0021_2026_programas_de_accesibilidad_hospitales_remotosf.pdf">Programa de Andalucía</a>.</p>
       <p><b>Del bruto al neto.</b> Para estimar el neto hacen falta las cotizaciones y el IRPF. Con las reglas de 2025, para una persona de 40 años sin familiares a cargo ni discapacidad, con 60.000 € de base liquidable general, la parte autonómica antes de deducciones sería de 7.694,10 € en Madrid y 8.359,95 € en Andalucía. La base liquidable se obtiene tras aplicar las reducciones que correspondan a la base imponible. <a href="https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico.html">Escalas autonómicas del IRPF 2025</a> · <a href="https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-ayuda-presentacion/irpf-2025/8-cumplimentacion-irpf/8_3-adecuacion-impuesto-circunstancias-personales-familiares/8_3_2-minimo-contribuyente.html">Mínimos del contribuyente</a>.</p>
       <p><b>Poder adquisitivo.</b> Para valorar el coste de vida conviene comparar precios del municipio donde se viviría, en especial la vivienda, junto con el resto de gastos. El Ministerio publica datos de alquiler por municipio. <a href="https://publicaciones.transportes.gob.es/serpavi-2026-sistema-estatal-de-referencia-del-precio-del-alquiler-de-vivienda">Estadística oficial de alquiler</a>.</p>`;
   }
@@ -2758,7 +2784,7 @@ export function iniciar(DATA: DatosApp): void {
     $("#c-primaria-notas").innerHTML = plegable("primaria-ficha", "¿De dónde salen estos datos?", notasRecursos("siap"));
     $("#c-hospitales-sub").textContent = "Recursos, actividad y resultados hospitalarios. Cada indicador muestra el último año disponible. La raya marca España.";
     $("#c-hospitales").innerHTML = gruposHospital(hosp).map(([titulo, inds]) => `<div class="filas-g">${titulo}</div>` + inds.map((i) => filaInd(i, id, S.vs, ultimo(i))).join("")).join("");
-    $("#c-hospitales-notas").innerHTML = plegable("hospitales-ficha", "¿De dónde salen estos datos?", notasRecursos("siae") + notasRecursos("rae") + notasRecursos("icmbd"));
+    $("#c-hospitales-notas").innerHTML = plegable("hospitales-ficha", "¿De dónde salen estos datos?", notasHospitales());
     const res = DATA.inds.filter((i) => i.grupo === "resultados");
     $("#c-resultados-sub").textContent = "Esperanza de vida, años de vida saludable y mortalidad infantil. Cada indicador muestra el último año disponible. La raya marca España.";
     $("#c-resultados").innerHTML = res.map((i) => filaInd(i, id, S.vs, ultimo(i))).join("");
@@ -2812,7 +2838,7 @@ export function iniciar(DATA: DatosApp): void {
           <li><b>La edad de la población:</b> las comunidades más envejecidas necesitan gastar más por habitante. El gasto que mostramos por defecto no está ajustado por edad; en «Gasto por habitante» puedes verlo ajustado desde ${EDAD ? EDAD.anios[0] : ""} (<a href="#metodo-edad">cómo se calcula</a>).</li>
           <li><b>La calidad:</b> gastar más o menos, o esperar más o menos, no mide por sí solo si la atención es mejor o peor.</li>
           <li><b>La sanidad privada y las mutualidades</b> (MUFACE, ISFAS, MUGEJU) no están en el gasto público de las comunidades.</li>
-          <li><b>La atención primaria:</b> el SISLE no mide cuánto se tarda en conseguir cita con el médico de familia.</li>
+          <li><b>La espera para el médico de familia:</b> el SISLE no la mide. Para eso está <a href="#datos?dato=ap_dias">«Días para el médico de familia»</a>, que sale de una encuesta (el Barómetro Sanitario) y solo cuenta a quien no consiguió cita antes.</li>
         </ul>
       </section>
 
@@ -2852,7 +2878,7 @@ export function iniciar(DATA: DatosApp): void {
         ${plegable("m-primaria-notas", "Fuentes y notas", notasRecursos("siap"))}
         <h3>Recursos, actividad y reingresos hospitalarios</h3>
         ${defs("hospitales", "hospitales", (i) => !esRetribucion(i) && !esGuardia(i))}
-        ${plegable("m-hospitales-notas", "Fuentes y notas", notasRecursos("siae") + notasRecursos("rae") + notasRecursos("icmbd"))}`)}
+        ${plegable("m-hospitales-notas", "Fuentes y notas", notasHospitales())}`)}
 
       ${tema("sueldos", "Sueldos y guardias", `
         ${meta("Boletines oficiales y tablas de los servicios de salud o los gobiernos autonómicos")}
@@ -2942,7 +2968,7 @@ export function iniciar(DATA: DatosApp): void {
           <div class="tabla-wrap"><table class="tabla"><thead><tr><th>Comunidad</th><th>Dato</th><th>Año</th><th>Cambio</th><th>Mediana del año</th></tr></thead><tbody>
           ${AVISOS.map((a) => `<tr><td>${esc(NOMBRE[a.ccaa])}</td><td>${esc(IND[a.indicador].corto)}</td><td>${a.anio}</td><td>${firmado(a.cambio, a.unidad === "%" ? 0 : 1)}${a.unidad === "%" ? " %" : " p."}</td><td>${firmado(a.mediana, a.unidad === "%" ? 0 : 1)}${a.unidad === "%" ? " %" : " p."}</td></tr>`).join("")}
           </tbody></table></div>`)}
-        ${plegable("m-calidad-version", "Versión de los informes de listas de espera", `<p>Listas de espera: usamos ${DATA.versionListas ? `el fichero <b>${esc(DATA.versionListas.fichero)}</b>${DATA.versionListas.rectificado ? ", la <b>versión rectificada</b> que publicó el Ministerio" : ""}${DATA.versionListas.fecha_pdf ? ` (fecha del documento: ${DATA.versionListas.fecha_pdf.split("-").reverse().join("/")})` : ""}` : "el último informe publicado"}. Si comparas con otra versión del mismo informe, las cifras pueden no coincidir.${DATA.notasListas.length ? ` Notas del informe: ${DATA.notasListas.map((t) => esc(t)).join(" ")}` : ""}</p>`)}`)}
+        ${plegable("m-calidad-version", "Versión de los informes de listas de espera", `<p>Listas de espera: usamos ${DATA.versionListas ? `el fichero <b>${esc(DATA.versionListas.fichero)}</b>${DATA.versionListas.rectificado ? ", la <b>versión rectificada</b> que publicó el Ministerio" : ""}${DATA.versionListas.fecha_pdf ? ` (fecha del documento: ${DATA.versionListas.fecha_pdf.split("-").reverse().join("/")})` : ""}` : "el último informe publicado"}. Si comparas con otra versión del mismo informe, las cifras pueden no coincidir.</p>${DATA.notasListas.length ? `<p>Notas al pie del último informe (cada una se muestra también junto a los datos a los que se refiere):</p><ul>${DATA.notasListas.map((t) => `<li>${/^RD 1039/.test(t) ? `${RD1039_TXT} ` : /60 días/.test(t) ? "Consultas, porcentaje de más de 60 días: " : ""}${esc(t)}</li>`).join("")}</ul>` : ""}`)}`)}
 
       <p class="m-error">¿Has visto un error? Puedes comprobar cada cifra en las fuentes enlazadas al pie, descargar los datos en CSV desde la tabla o revisar el código en GitHub.</p>
       </div>`;
