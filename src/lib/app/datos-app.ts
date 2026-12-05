@@ -473,6 +473,18 @@ function prevencion(): IndApp[] {
 }
 
 export function construirDatos(valores: Valor[] = VALORES): DatosApp {
+  // Notas al pie del SISLE: el PDF repite la misma nota en varias tablas (a veces con una palabra distinta, «a OCDE» /
+  // «a la OCDE») y con llamadas «(1)» o «*» que fuera del PDF no remiten a nada. Se quitan las llamadas y los duplicados.
+  const notasUnicas = (textos: string[]) => {
+    const clave = (t: string) => t.toLowerCase().replace(/\bla\s+/g, "").replace(/[^a-záéíóúñü0-9]/g, "");
+    const porClave = new Map<string, string>();
+    for (const t of textos) {
+      const limpio = t.replace(/^\(\d+\)\s*|^\*\s*/, "").trim().replace(/([^.])$/, "$1.");
+      const k = clave(limpio);
+      if (!porClave.has(k) || limpio.length > porClave.get(k)!.length) porClave.set(k, limpio);
+    }
+    return [...porClave.values()];
+  };
   const ids = CCAA.map((c) => c.id);
   const anios = [...new Set(valores.filter((v) => v.indicador === "gasto_hab").map((v) => v.anio))].sort((a, b) => a - b);
   const prov = [...new Set(valores.filter((v) => v.provisional).map((v) => v.anio))].sort((a, b) => a - b);
@@ -480,7 +492,7 @@ export function construirDatos(valores: Valor[] = VALORES): DatosApp {
   const meta = LISTAS as typeof LISTAS & { versiones?: Record<string, VersionLista>; notas_pdf?: { corte: string; texto: string }[]; avisos?: (AvisoLista & { corte: string })[]; totales_sns?: Record<string, TotalesEspera> };
   const cortes = LISTAS.cortes.map((id) => ({
     id, fecha: nombreCorte(id), version: meta.versiones?.[id] ?? null, espana: meta.totales_sns?.[id] ?? null,
-    notas: (meta.notas_pdf ?? []).filter((n) => n.corte === id).map((n) => n.texto),
+    notas: notasUnicas((meta.notas_pdf ?? []).filter((n) => n.corte === id).map((n) => n.texto)),
     avisos: (meta.avisos ?? []).filter((a) => a.corte === id).map(({ tipo, medida, campo, ccaa, texto }) => ({ tipo, ...(medida ? { medida } : {}), ...(campo ? { campo } : {}), ...(ccaa ? { ccaa } : {}), texto })),
   }));
 

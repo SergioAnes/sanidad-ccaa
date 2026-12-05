@@ -5,7 +5,7 @@
     "edades": [
       { "tramo": "14–49 años", "personas": 900 },
       { "tramo": "50–64 años", "personas": 300 },
-      { "tramo": "66–74 años", "personas": 180 },
+      { "tramo": "65–74 años", "personas": 180 },
       { "tramo": "75–79 años", "personas": 60 },
       { "tramo": "80 años o más", "personas": 60 }
     ],
