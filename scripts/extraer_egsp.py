@@ -16,6 +16,9 @@ Hojas que usa:
       clasificación funcional, fila "Farmacia"                         -> farmacia_hab
         (farmacia_hab = gasto_hab * % farmacia / 100, es decir, con la misma
          población que usa el Ministerio en el Anexo I.2)
+      clasificación funcional, fila "Gasto de capital"                 -> capital_hab
+        (igual que farmacia_hab; se comprueba con la misma fila de la clasificación económico-presupuestaria,
+         que va antes de restar las transferencias intersectoriales: la diferencia está entre 0 y esas transferencias)
       clasificación económico-presupuestaria, importe de "Conciertos"   -> conciertos_hab
         (conciertos_hab = importe de conciertos / población, con la población implícita del
          Anexo I.2: aportación total de la comunidad / gasto por habitante)
@@ -267,6 +270,8 @@ def main() -> None:
             add("pct_conciertos", ccaa, anio, pct, prov, 2)
             # Por habitante, con la misma población que el Ministerio: importe × (gasto por habitante / aportación total).
             add("conciertos_hab", ccaa, anio, imp * gasto_hab[(ccaa, anio)][0] / aportacion[anio], prov, 2)
+        capital_eco = {a: v[0] for a, v in fila_pct(s, ini, fin, cab, "gasto de capital").items()}
+        intersectorial = {a: total_eco[a] - aportacion[a] for a in aportacion}
 
         # Entidades que cuenta la estadística: su suma debe dar el total de la comunidad cada año.
         agentes = agentes_hoja(s)
@@ -285,6 +290,16 @@ def main() -> None:
             if gh is None:
                 continue
             add("farmacia_hab", ccaa, anio, gh[0] * pct / 100, prov, 2)
+        # Inversión (gasto de capital) por habitante, igual que farmacia. La clasificación funcional va después de restar
+        # las transferencias intersectoriales y la económica, antes: el capital funcional no puede superar el económico ni
+        # quedarse por debajo en más que esas transferencias. Y el % del Excel debe cuadrar con importe / aportación.
+        for anio, (imp, pct, prov) in fila_pct(s, ini, fin, cab, "gasto de capital").items():
+            dif = capital_eco[anio] - imp
+            assert -1 <= dif <= intersectorial[anio] + 1, (s.name, anio, "capital incoherente entre clasificaciones", dif)
+            assert abs(imp / aportacion[anio] * 100 - pct) < 0.01, (s.name, anio, "% de capital")
+            gh = gasto_hab.get((ccaa, anio))
+            if gh is not None:
+                add("capital_hab", ccaa, anio, gh[0] * pct / 100, prov, 2)
 
         # Comprobación de coherencia: población implícita = total consolidado / gasto por habitante.
         # Debe variar con suavidad (la población no salta de un año a otro). Si salta, el error estaría en

@@ -46,6 +46,12 @@ Proyecto: web estática (Next.js + TypeScript) que compara datos sanitarios púb
   no dice si es entidad nueva, reorganización o reclasificación; no interpretarlo ni afirmar efectos.
 - Conciertos: usar la definición literal de la metodología EGSP (pág. 15: centros «de titularidad pública o privada»);
   no describirlos como «privados». `conciertos_hab` = importe / población implícita del Anexo I.2 (cálculo propio).
+- Inversión: `capital_hab` = gasto por habitante × % de «Gasto de capital» de la clasificación funcional (como farmacia).
+  La fila funcional va tras restar transferencias intersectoriales: la económica es igual o mayor, y el script lo comprueba.
+  Sin variaciones inusuales (`SIN_AVISOS` en `avisos.ts`): sube y baja mucho por naturaleza. Fase 0 (dic. 2026): no usar
+  «Servicios de salud pública» (Andalucía 0,2 % frente a 2,6 % de Castilla y León todos los años; Galicia 1,2 → 0,2 en 2024:
+  parece clasificación contable distinta) ni «Remuneración del personal» (Cataluña 24-39 % por su modelo; saltos contables
+  como Madrid 66,6 % en 2006).
 - `src/data/poblacion-equivalente.json` (población protegida equivalente oficial por comunidad, 2009-…) se genera con
   `python scripts/extraer_ppe.py` a partir de los anexos de las liquidaciones del sistema de financiación
   (`datos-originales/liquidacion-sfa-anexos-AAAA.pdf`). 2009-2020 son escaneos: sus totales están transcritos en
