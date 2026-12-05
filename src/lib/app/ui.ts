@@ -493,6 +493,9 @@ export function iniciar(DATA: DatosApp): void {
     cont.querySelectorAll('.seg[aria-label="Tema"] button').forEach((b) => b.onclick = () => {
       if (b.dataset.g !== grupo) onPick(DATA.inds.find((i) => i.grupo === b.dataset.g).id);
     });
+    // Tablet y móvil: los temas van en una fila que se desliza; el tema elegido queda a la vista (centrado).
+    const temas = cont.querySelector('.seg[aria-label="Tema"]'), temaAct = temas.querySelector('[aria-pressed="true"]');
+    if (temaAct && temas.scrollWidth > temas.clientWidth) temas.scrollLeft = temaAct.offsetLeft - (temas.clientWidth - temaAct.offsetWidth) / 2;
     const carrusel = cont.querySelector(".kpis");
     carrusel.scrollLeft = desplazamiento;
     // Al abrir un indicador que queda fuera de vista, muestra su tarjeta. Una pulsación en una tarjeta visible conserva el desplazamiento.

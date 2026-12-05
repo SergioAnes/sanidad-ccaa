@@ -23,6 +23,11 @@ Proyecto: web estática (Next.js + TypeScript) que compara datos sanitarios púb
   vista y definiciones, notas y tablas plegadas). Los enlaces `#metodo-…` pasan por `irAMetodo()`, que abre los
   desplegables que contienen el destino: un id nuevo dentro de un desplegable funciona sin más. El pie de fuentes va
   plegado (una línea con los organismos).
+- Anchos: hasta 1.100 px la barra de filtros de Datos es la línea de resumen «Filtros» (abre Ajustes); hasta 900 px
+  los temas van en una fila deslizable y las tarjetas en carrusel; desde 861 px «Comparaciones y contexto» va junto
+  al mapa y abierto de entrada. Ficha: barra de saltos fija (botones, no enlaces `#`: la dirección cambia de vista),
+  Hospitales en grupos (`GRUPOS_HOSPITAL` en `ui.ts`; lo que no esté en un grupo sale al final) y, bajo las cifras
+  sin unidad visible, el texto `que` del indicador («camas por 1.000 habitantes»).
 
 ## Reglas de datos
 

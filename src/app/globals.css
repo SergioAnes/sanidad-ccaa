@@ -58,8 +58,14 @@ button, select, input { font: inherit; color: inherit; }
 /* Selector de dato: tema + tarjetas con cifra y minigráfica */
 .selector { display: grid; gap: 12px; }
 .selector .seg { justify-self: start; }
+/* Tablet y móvil: los ocho temas en una fila que se desliza, sin partir los nombres */
+@media (max-width: 900px) {
+  .selector .seg[aria-label="Tema"] { position: relative; display: flex; justify-self: stretch; overflow-x: auto; scrollbar-width: none; }
+  .selector .seg[aria-label="Tema"]::-webkit-scrollbar { display: none; }
+  .selector .seg[aria-label="Tema"] button { flex: none; white-space: nowrap; min-height: 40px; }
+}
 .insight a { color: var(--accent); font-weight: 600; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 10px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 10px; }
 .kpi { display: grid; gap: 4px; align-content: start; text-align: left; padding: 12px 14px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; min-width: 0; }
 .kpi:hover { border-color: var(--accent); transform: translateY(-1px); }
 .kpi[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--accent-soft); }
@@ -68,7 +74,7 @@ button, select, input { font: inherit; color: inherit; }
 .kpi-v { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .kpi-mini svg { display: block; width: 100%; height: 30px; }
 .kpi-s { font-size: 0.7rem; color: var(--muted); }
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .kpis { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
   .kpi { flex: 0 0 150px; scroll-snap-align: start; }
 }
@@ -413,9 +419,10 @@ dialog.ajustes::backdrop { background: rgb(0 0 0 / 0.4); }
 
 /* Cada etiqueta mide lo que su texto (donde el navegador lo admite); si no caben, segunda fila */
 .chip-s select { field-sizing: content; }
-@media (min-width: 641px) { .rs-chips { flex-wrap: wrap; overflow: visible; } }
+@media (min-width: 1101px) { .rs-chips { flex-wrap: wrap; overflow: visible; } }
 .rs-texto { display: none; }
-@media (max-width: 640px) {
+/* Hasta 1.100 px, la barra de filtros es una línea de resumen que abre Ajustes: por debajo, las etiquetas ocupaban dos filas fijas */
+@media (max-width: 1100px) {
   .rs-chips { display: none; }
   .rs-texto { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--fg); font-weight: 600; font-size: 0.86rem; text-align: left; cursor: pointer; }
   .rs-linea { flex: 1 1 auto; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
@@ -427,7 +434,7 @@ dialog.ajustes::backdrop { background: rgb(0 0 0 / 0.4); }
 /* Ordenador: «Restablecer» aparece cuando se cambian los filtros. */
 .rs-reset { flex: none; height: 36px; padding: 0 6px; border: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: underline; cursor: pointer; white-space: nowrap; }
 .rs-reset[hidden] { display: none; }
-@media (max-width: 640px) { .rs-reset { display: none; } }
+@media (max-width: 1100px) { .rs-reset { display: none; } }
 .rs-modo { flex: none; margin-left: 4px; height: 26px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--accent); font-size: 0.75rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .chip-s .flecha { color: var(--muted); }
 
@@ -494,9 +501,6 @@ dialog.ajustes::backdrop { background: rgb(0 0 0 / 0.4); }
   .intro-nota { margin-top: 4px; color: var(--muted); }
   .intro-nota summary { padding-block: 4px; min-height: 32px; color: var(--accent); cursor: pointer; }
   .selector > .real { display: none; }
-  .selector .seg[aria-label="Tema"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-self: stretch; }
-  .selector .seg[aria-label="Tema"] button { min-height: 40px; padding: 4px; line-height: 1.2; }
-  .selector .seg[aria-label="Tema"] button[data-g="resultados"] { grid-column: 1 / -1; }
   #p-fuente { margin: 8px 0; padding-block: 5px; }
   .insights { gap: 8px; }
   .insight.tuya { padding: 12px 16px; }
