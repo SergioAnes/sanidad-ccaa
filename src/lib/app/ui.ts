@@ -2749,145 +2749,199 @@ export function iniciar(DATA: DatosApp): void {
   // ---------- CÓMO LEER LOS DATOS ----------
   function renderMetodo() {
     if ($("#m-cuerpo").dataset.listo) return; // contenido fijo: se pinta una vez
-    const lista = (grupo, incluir = () => true) => DATA.inds.filter((i) => i.grupo === grupo && incluir(i)).map((i) => `<dt>${esc(i.nombre)}</dt><dd>${esc(i.desc)}</dd>`).join("");
+    // Diseño: cada tema es una tarjeta con su fuente y periodo a la vista, lo esencial en uno o dos párrafos y el
+    // detalle plegado (definiciones, notas, tablas). Los textos son los mismos de siempre; solo cambia el orden.
+    // Los enlaces #metodo-… abren el desplegable donde está su destino (irAMetodo).
+    const defs = (clave, grupo, incluir = () => true, titulo = "Qué mide cada dato") => {
+      const inds = DATA.inds.filter((i) => i.grupo === grupo && incluir(i));
+      return inds.length ? plegable(`m-def-${clave}`, `${titulo} (${inds.length})`, `<dl class="defs">${inds.map((i) => `<div><dt>${esc(i.nombre)}</dt><dd>${esc(i.desc)}</dd></div>`).join("")}</dl>`) : "";
+    };
+    const meta = (...partes) => `<p class="m-meta">${partes.filter(Boolean).map((p) => `<span>${p}</span>`).join("")}</p>`;
+    const tema = (id, titulo, cuerpo) => `<section class="m-tema" id="metodo-${id}" aria-labelledby="mt-${id}"><h2 id="mt-${id}">${titulo}</h2>${cuerpo}</section>`;
+    // Primer párrafo de unas notas (el aviso principal, que queda a la vista) y el resto (plegado).
+    const partir = (h) => { const i = h.indexOf("</p>") + 4; return i > 3 ? [h.slice(0, i), h.slice(i)] : ["", h]; };
     const subida = nf(0).format((IPC[ULT] / IPC[ANIOS[0]] - 1) * 100);
     const CRIT_TXT = "10 puntos de crecimiento en los datos en euros, o 3 puntos en los porcentajes";
     const MET_EGSP = "https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/gastoSanitario2005/tablasEstEGSP/Metodologia_general.pdf";
     const INV_IGAE = "https://www.igae.pap.hacienda.gob.es/sitios/igae/es-ES/Contabilidad/ContabilidadNacional/InformacionGeneral/Documents/Entidades_incluidas_en_el_sector_de_las_Administraciones_P%C3%BAblicas.pdf";
+    const notasEspera = CORTES.flatMap((c) => c.avisos.map((a) => `<li><b>${c.fecha}.</b> ${esc(a.texto)}</li>`));
+    const [opinionClave, opinionResto] = partir(notasOpinion(null));
+    const [resultadosClave, resultadosResto] = partir(notasResultados());
+    const indice = [
+      ["Los datos", [["gasto", "Gasto"], ["espera", "Listas de espera"], ["opinion", "Lo que opina la gente"], ["recursos", "Atención primaria y hospitales"], ["sueldos", "Sueldos y guardias"], ["prevencion", "Prevención"], ["resultados", "Resultados en salud"]]],
+      ["Cómo los tratamos", [["inflacion", "Inflación"], ...(EDAD ? [["edad", "Ajuste por edad"]] : []), ["comparar", "Comparar comunidades"], ["entidades", "Conciertos y entidades"], ["notas", "Notas del Ministerio"], ["calidad", "Avisos de calidad"]]],
+    ];
     $("#m-cuerpo").innerHTML = `
-      <h1>Cómo leer los datos</h1>
-      <p>Todo lo que ves sale de estadísticas oficiales. Aquí explicamos qué mide cada dato, de dónde sale y qué hay que tener en cuenta para no sacar conclusiones equivocadas.</p>
-      <nav class="indice" aria-label="Apartados"><a href="#metodo-gasto">Gasto</a><a href="#metodo-espera">Listas de espera</a><a href="#metodo-opinion">Lo que opina la gente</a><a href="#metodo-recursos">Atención primaria y hospitales</a><a href="#metodo-sueldos">Sueldos y guardias</a><a href="#metodo-prevencion">Prevención</a><a href="#metodo-resultados">Resultados en salud</a><a href="#metodo-inflacion">Inflación</a>${EDAD ? '<a href="#metodo-edad">Ajuste por edad</a>' : ""}<a href="#metodo-comparar">Comparar comunidades</a><a href="#metodo-entidades">Conciertos y entidades</a><a href="#metodo-notas">Notas del Ministerio</a><a href="#metodo-calidad">Avisos de calidad</a><a href="#metodo-limites">Lo que no dicen estos datos</a></nav>
+      <div class="m-cab">
+        <h1>Cómo leer los datos</h1>
+        <p>Todo lo que ves sale de estadísticas oficiales. Aquí explicamos qué mide cada dato, de dónde sale y qué hay que tener en cuenta para no sacar conclusiones equivocadas.</p>
+      </div>
+      <nav class="indice" aria-label="Apartados">
+        <a href="#metodo-limites">Lo que no dicen estos datos</a>
+        ${indice.map(([g, enl]) => `<p class="indice-g">${g}</p>${enl.map(([id, t]) => `<a href="#metodo-${id}">${t}</a>`).join("")}`).join("")}
+      </nav>
+      <div class="m-temas">
 
-      <h2 id="metodo-gasto">Gasto sanitario público</h2>
-      <p>Fuente: Ministerio de Sanidad, Estadística de Gasto Sanitario Público (EGSP), de ${ANIOS[0]} a ${ULT}. Es <b>gasto real liquidado</b>, es decir, lo que de verdad se gastó, no lo que se presupuestó. Por eso puede no coincidir con noticias que usan los presupuestos iniciales.</p>
-      <p>Es el gasto <b>consolidado</b> de cada comunidad (sin contar dos veces el dinero que se pasan entre administraciones). Los datos de ${DATA.prov.join(" y ")} son <b>provisionales</b> y pueden cambiar en la próxima edición.</p>
-      <dl>${lista("gasto")}</dl>
+      <section class="m-clave" id="metodo-limites" aria-labelledby="mt-limites">
+        <h2 id="mt-limites">Lo que no dicen estos datos</h2>
+        <ul>
+          <li><b>La edad de la población:</b> las comunidades más envejecidas necesitan gastar más por habitante. El gasto que mostramos por defecto no está ajustado por edad; en «Gasto por habitante» puedes verlo ajustado desde ${EDAD ? EDAD.anios[0] : ""} (<a href="#metodo-edad">cómo se calcula</a>).</li>
+          <li><b>La calidad:</b> gastar más o menos, o esperar más o menos, no mide por sí solo si la atención es mejor o peor.</li>
+          <li><b>La sanidad privada y las mutualidades</b> (MUFACE, ISFAS, MUGEJU) no están en el gasto público de las comunidades.</li>
+          <li><b>La atención primaria:</b> el SISLE no mide cuánto se tarda en conseguir cita con el médico de familia.</li>
+        </ul>
+      </section>
 
-      <h2 id="metodo-espera">Listas de espera</h2>
-      <p>Fuente: Ministerio de Sanidad, Sistema de Información sobre Listas de Espera del SNS (SISLE-SNS), cortes de ${CORTES[0].fecha} a ${DATA.corteListas}. Cada corte es una foto de un día concreto: cuántas personas esperan y cuánto llevan esperando, no cuánto tardaron las que ya fueron atendidas.</p>
-      <p><b>Qué pacientes se cuentan.</b> Solo la <b>espera estructural</b>: personas que podrían operarse (o ser vistas en consulta) y cuya espera se debe a la organización y los recursos del servicio de salud. No entran quienes esperan por motivos clínicos, quienes han pedido aplazar la operación ni quienes rechazaron operarse en otro centro (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-2003-11266">Real Decreto 605/2003, anexo II</a>). La tasa por 1.000 habitantes usa la población con tarjeta sanitaria, no el padrón. En consultas, el porcentaje de más de 60 días se calcula sobre quienes ya tienen fecha de cita: cuenta los días entre la indicación y la fecha asignada.</p>
-      <p><b>Quién responde de las cifras.</b> Las aporta cada comunidad. El Ministerio las reúne y advierte que su fidelidad y el cumplimiento de los criterios de cómputo corresponden a cada administración. Al comparar comunidades, conviene tenerlo presente: cada una registra sus propios datos.</p>
-      <p>Para el porcentaje de consultas de más de 60 días, desde diciembre de 2024 el Ministerio incluye también a quienes superaban ese plazo y seguían sin cita. En junio de 2023, el informe de consultas repite los recuentos, los días y los porcentajes de diciembre de 2022, aunque cambian las tasas. En ambos casos se omiten los cambios entre cortes afectados.</p>
-      ${CORTES.some((c) => c.avisos.length) ? `<p><b>Notas sobre los datos.</b> Son nuestras, no del Ministerio: erratas de los informes que corregimos solo cuando otra tabla oficial del mismo corte lo confirma, y diferencias de cálculo con las cifras que publica el Ministerio.</p><ul>${CORTES.flatMap((c) => c.avisos.map((a) => `<li><b>${c.fecha}.</b> ${esc(a.texto)}</li>`)).join("")}</ul>` : ""}
-      <p><a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/ListaEsperaInfAntCCAA.htm">Informes de las comunidades autónomas</a> · <a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/listaEsperaInfAnt.htm">Informes resumen del SNS</a>. Usamos las tablas de indicadores globales del informe resumen para los totales quirúrgicos anteriores a 2025.</p>
-      <dl>${lista("espera")}</dl>
-      <p>Las listas de espera se pueden ver también por <b>especialidad</b> (Traumatología, Oftalmología…) y por <b>proceso</b> (cataratas, prótesis de cadera…). Si una comunidad no aparece en una especialidad es porque el informe no trae ese dato; se muestra en gris y no cuenta para la media.</p>
+      ${tema("gasto", "Gasto sanitario público", `
+        ${meta("Ministerio de Sanidad · Estadística de Gasto Sanitario Público (EGSP)", `${ANIOS[0]}-${ULT}`, DATA.prov.length ? `${DATA.prov.join(" y ")}: provisionales` : "")}
+        <p>Fuente: Ministerio de Sanidad, Estadística de Gasto Sanitario Público (EGSP), de ${ANIOS[0]} a ${ULT}. Es <b>gasto real liquidado</b>, es decir, lo que de verdad se gastó, no lo que se presupuestó. Por eso puede no coincidir con noticias que usan los presupuestos iniciales.</p>
+        <p>Es el gasto <b>consolidado</b> de cada comunidad (sin contar dos veces el dinero que se pasan entre administraciones). Los datos de ${DATA.prov.join(" y ")} son <b>provisionales</b> y pueden cambiar en la próxima edición.</p>
+        ${defs("gasto", "gasto")}`)}
 
-      <h2 id="metodo-inflacion">Descontar la inflación</h2>
-      <p>Un euro de ${ANIOS[0]} no compra lo mismo que uno de ${ULT}: los precios han subido un ${subida} % (IPC general nacional del INE, media anual). Con «Descontando la inflación», cada año se expresa en euros de ${ULT}, así que el crecimiento que ves es real. Solo afecta a los datos en euros; los porcentajes no cambian, porque suben a la vez el gasto y aquello con lo que se compara.</p>
-      <p>Usamos el IPC nacional para todas las comunidades, como es habitual al comparar gasto público entre regiones. El IPC de cada comunidad mide cómo cambian los precios de la cesta de los hogares, no los costes sanitarios, y no permite comparar niveles de precios entre comunidades.</p>
+      ${tema("espera", "Listas de espera", `
+        ${meta("Ministerio de Sanidad · SISLE-SNS", `cortes de ${CORTES[0].fecha} a ${DATA.corteListas}`)}
+        <p>Fuente: Ministerio de Sanidad, Sistema de Información sobre Listas de Espera del SNS (SISLE-SNS), cortes de ${CORTES[0].fecha} a ${DATA.corteListas}. Cada corte es una foto de un día concreto: cuántas personas esperan y cuánto llevan esperando, no cuánto tardaron las que ya fueron atendidas.</p>
+        ${plegable("m-espera-como", "Qué pacientes se cuentan y quién responde de las cifras", `
+          <p><b>Qué pacientes se cuentan.</b> Solo la <b>espera estructural</b>: personas que podrían operarse (o ser vistas en consulta) y cuya espera se debe a la organización y los recursos del servicio de salud. No entran quienes esperan por motivos clínicos, quienes han pedido aplazar la operación ni quienes rechazaron operarse en otro centro (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-2003-11266">Real Decreto 605/2003, anexo II</a>). La tasa por 1.000 habitantes usa la población con tarjeta sanitaria, no el padrón. En consultas, el porcentaje de más de 60 días se calcula sobre quienes ya tienen fecha de cita: cuenta los días entre la indicación y la fecha asignada.</p>
+          <p><b>Quién responde de las cifras.</b> Las aporta cada comunidad. El Ministerio las reúne y advierte que su fidelidad y el cumplimiento de los criterios de cómputo corresponden a cada administración. Al comparar comunidades, conviene tenerlo presente: cada una registra sus propios datos.</p>
+          <p>Para el porcentaje de consultas de más de 60 días, desde diciembre de 2024 el Ministerio incluye también a quienes superaban ese plazo y seguían sin cita. En junio de 2023, el informe de consultas repite los recuentos, los días y los porcentajes de diciembre de 2022, aunque cambian las tasas. En ambos casos se omiten los cambios entre cortes afectados.</p>
+          <p>Las listas de espera se pueden ver también por <b>especialidad</b> (Traumatología, Oftalmología…) y por <b>proceso</b> (cataratas, prótesis de cadera…). Si una comunidad no aparece en una especialidad es porque el informe no trae ese dato; se muestra en gris y no cuenta para la media.</p>
+          <p><a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/ListaEsperaInfAntCCAA.htm">Informes de las comunidades autónomas</a> · <a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/listaEsperaInfAnt.htm">Informes resumen del SNS</a>. Usamos las tablas de indicadores globales del informe resumen para los totales quirúrgicos anteriores a 2025.</p>`)}
+        ${notasEspera.length ? plegable("m-espera-notas", `Notas sobre los datos (${notasEspera.length})`, `<p>Son nuestras, no del Ministerio: erratas de los informes que corregimos solo cuando otra tabla oficial del mismo corte lo confirma, y diferencias de cálculo con las cifras que publica el Ministerio.</p><ul>${notasEspera.join("")}</ul>`) : ""}
+        ${defs("espera", "espera")}`)}
 
-      ${EDAD ? `<h2 id="metodo-edad">Gasto ajustado por edad</h2>
-      <p>Las comunidades con más población mayor necesitan gastar más por habitante: una persona de 80 años necesita más atención que una de 30. En «Gasto por habitante» puedes elegir «Ajustado por edad» para ver el gasto corrigiendo ese efecto. Por defecto se muestra el dato oficial, sin ajustar.</p>
-      <p><b>Cómo se calcula.</b> Gasto de la comunidad ÷ su <b>población protegida equivalente</b>, reescalado para que el conjunto de las 17 no cambie. En la práctica, el gasto por habitante se divide entre un «factor de edad»: mayor que 1 si la comunidad necesita más gasto por su población que la media de las 17, menor que 1 si necesita menos.</p>
-      <p><b>Qué es la población protegida equivalente.</b> Es la población con tarjeta sanitaria de cada servicio de salud, ponderada por edad con los pesos del artículo 9 de la <a href="${URL_LEY}">Ley 22/2009</a> (${tramosEdad()}). Es la variable con la que el sistema de financiación autonómica reparte el dinero de la sanidad. El Ministerio de Sanidad la certifica cada año y Hacienda la publica en los anexos de la <a href="${URL_LIQ}">liquidación del sistema de financiación</a>. De 2009 a 2020 esos certificados son documentos escaneados: hemos transcrito sus cifras y comprobado que la suma de las comunidades da el total y que coinciden con los cuadros de la liquidación.</p>
-      <p><b>Por qué desde ${EDAD.anios[0]}.</b> Hay certificados desde ${EDAD.aniosPPE[0]}, pero según Hacienda la población protegida se calcula con la base de datos de tarjeta sanitaria «desde el 2013» (<a href="${URL_INF}">informe sobre la población ajustada, 2021</a>, pág. 178). Las cifras de antes y de después no son comparables, así que el ajuste empieza en ${EDAD.anios[0]}.</p>
-      <p><b>Límites.</b></p>
-      <ul>
-        <li>No es una cifra del Ministerio de Sanidad, sino un cálculo nuestro con dos datos oficiales.</li>
-        <li>Los pesos por edad de la ley se calcularon con datos de 2001. En 2026 se aprobó un nuevo modelo de financiación con 20 tramos de edad y pesos actualizados; los cambiaremos cuando se publiquen.</li>
-        <li>La población equivalente solo cuenta a quien atiende el servicio de salud de cada comunidad (por ejemplo, no a los mutualistas que eligieron una aseguradora privada). Por eso el ajuste corrige la edad y también la población que de verdad atiende cada servicio de salud.</li>
-        <li>Solo corrige la edad. No tiene en cuenta otras diferencias, como la dispersión de la población, los costes o la insularidad.</li>
-        <li>Se aplica al gasto total por habitante, no a la farmacia ni a los conciertos, que tienen su propia relación con la edad.</li>
-      </ul>` : ""}
+      ${tema("opinion", "Lo que opina la gente", `
+        ${meta("Barómetro Sanitario (Sanidad y CIS)", "Encuesta de Condiciones de Vida (INE)")}
+        <p>Fuente: Barómetro Sanitario, encuesta anual del Ministerio de Sanidad y el Centro de Investigaciones Sociológicas (CIS) a la población de 18 y más años: entre unas 7.200 y 7.800 entrevistas al año (de 2022 a 2025), en tres oleadas.</p>
+        ${opinionClave}
+        <p><b>Los días de espera son de atención primaria.</b> No tienen que ver con las listas de espera de la web, que son de operaciones y consultas con el especialista (registro SISLE-SNS). Aquí se pregunta a la gente por su última visita al médico de familia.</p>
+        ${defs("opinion", "opinion", (i) => !esECV(i), "Barómetro: qué mide cada dato")}
+        ${plegable("m-opinion-como", "Barómetro: método, cambios y cómo lo comprobamos", `${opinionResto}
+          <p><b>De dónde sale cada cifra.</b> Satisfacción y valoración del médico de familia: serie por comunidad del Ministerio. Atendidos en el día o al siguiente y días para el médico de familia: el Ministerio no publica la serie por comunidad, así que los calculamos con los microdatos del CIS de 2025, con su mismo método.</p>
+          <p><b>Cómo lo comprobamos.</b> Con los microdatos reproducimos exactamente la satisfacción y la valoración de 2025 de su serie, en las 17 comunidades, Ceuta y Melilla. En el acceso coinciden todas las cifras que da su informe anual: en España, 9,15 días de media, 21,8 % atendido en el día o al siguiente y 5,1 % que prefirió otra fecha; y los días de País Vasco (4,91), Asturias (5,45), Andalucía (11,16), Cataluña (10,59) y Ceuta (5,55). El cálculo usa la ponderación nacional, también dentro de cada comunidad, y en las valoraciones el «no sabe o no contesta» cuenta en el total.</p>`)}
+        ${plegable("m-opinion-ecv", "Necesidad de atención médica no cubierta (INE)", `<p>${esc(IND.acceso_no_cubierto.desc)}</p>${notasECV()}`)}`)}
 
-      <h2 id="metodo-comparar">Comparar comunidades</h2>
-      <ul>
-        <li><b>Medias simples:</b> cada comunidad cuenta igual, sea grande o pequeña. Por eso la media del gasto por habitante no coincide con la que publica el Ministerio para el conjunto de las comunidades, que divide el gasto total entre la población total y en la que pesan más las comunidades grandes${GASTO_HAB_CONJUNTO[ULT] ? `: en ${ULT}, ${fmt(media(valores(IND.gasto_hab, ULT)), "eur_hab")} de media simple frente a ${fmt(GASTO_HAB_CONJUNTO[ULT], "eur_hab")} del conjunto (<a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/gastoSanitario2005/tablasEstEGSP/Principales_resultados.pdf">Principales resultados de la EGSP</a>, tabla 5)` : ""}.</li>
-        <li><b>Colores del mapa:</b> en gasto, cinco tramos de 3 o 4 comunidades cada uno, de menos a más. En listas de espera, el color dice si la comunidad está por encima (rojo) o por debajo (azul) de la media, en gris si está cerca.</li>
-        <li><b>Ceuta y Melilla</b> aparecen aparte en listas de espera: su sanidad la gestiona el Ministerio (INGESA) y su población es muy pequeña. No cuentan para medias, puestos ni colores. En gasto no aparecen, porque el Excel solo recoge la parte del INGESA.</li>
-        <li><b>Gasto frente a espera:</b> el gráfico describe si las comunidades que más gastan esperan más o menos; no mide causas. Damos dos correlaciones (Pearson y por rangos, Spearman) y solo hablamos de relación si ambas superan el umbral a partir del cual no se pueden atribuir fácilmente al azar (con 17 comunidades, ±0,48). Como se pueden mirar muchas combinaciones de espera y especialidad, alrededor del 5 % superará ese umbral solo por azar: por eso, cuando aparece, la llamamos «posible relación». Aunque la haya, no prueba que una cosa cause la otra: influyen la edad, la dispersión, las derivaciones a la concertada, el seguro privado, la organización de cada servicio y cómo se registran las listas. Además, compara comunidades, no personas, y el gasto (${ULT}) y la espera (${DATA.corteListas}) no son del mismo momento.</li>
-      </ul>
+      ${tema("recursos", "Atención primaria y hospitales", `
+        ${meta(`Atención primaria: SIAP, ${primero(IND.ap_pob_medico)}-${ultimo(IND.ap_pob_medico)}`, `Hospitales: SIAE, ${primero(IND.hosp_camas_sns)}-${ultimo(IND.hosp_camas_sns)}`, "Reingresos y hospitalizaciones evitables: RAE-CMBD")}
+        <h3>Profesionales de atención primaria</h3>
+        ${defs("primaria", "primaria")}
+        ${plegable("m-primaria-notas", "Fuentes y notas", notasRecursos("siap"))}
+        <h3>Recursos, actividad y reingresos hospitalarios</h3>
+        ${defs("hospitales", "hospitales", (i) => !esRetribucion(i) && !esGuardia(i))}
+        ${plegable("m-hospitales-notas", "Fuentes y notas", notasRecursos("siae") + notasRecursos("rae") + notasRecursos("icmbd"))}`)}
 
-      <h2 id="metodo-entidades">Conciertos y entidades que cuenta la estadística</h2>
-      <p><b>Qué es un concierto.</b> La <a href="${MET_EGSP}">metodología de la EGSP</a> llama conciertos a la asistencia prestada «con recursos patrimoniales ajenos a aquella entidad que financia la asistencia», y añade que «pueden estar suscritos con profesionales, instituciones o empresas que sean de titularidad pública o privada» (pág. 15). En otro apartado, el mismo documento se refiere a ellos como «producción privada» (pág. 6). Recogemos las dos formulaciones; la definición formal incluye centros públicos y privados.</p>
-      <p>De esa definición se deduce que cuánto se clasifica como concierto depende de cómo organiza cada comunidad sus servicios: lo que presta con medios propios o con entidades de su sector público no es concierto; lo que contrata con centros ajenos, sí. Por eso el peso de los conciertos no mide por sí solo cuánta asistencia pública prestan centros privados. Lo mostramos en porcentaje del gasto y en euros por habitante.</p>
-      <p><b>Qué entidades cuenta la estadística.</b> La EGSP recoge el gasto de las unidades del sector Administraciones Públicas según el Sistema Europeo de Cuentas, incluidas las instituciones sin fines de lucro «controladas y financiadas principalmente por las AAPP» y las empresas públicas sanitarias con «financiación mayoritaria» de las administraciones (pág. 6). Al sumar, elimina los pagos entre administraciones públicas para no contar dos veces el mismo dinero: el gasto se anota en la entidad que presta el servicio (pág. 13).</p>
-      <p>Ejemplo: según el <a href="${INV_IGAE}">inventario de entidades del sector público de la IGAE</a> (Ministerio de Hacienda, actualizado el 17/09/2025), el Hospital Clínic de Barcelona, el Consorci Mar Parc de Salut de Barcelona, el Consorci Corporació Sanitària Parc Taulí o la Fundació de Gestió Sanitària de l'Hospital de la Santa Creu i Sant Pau están clasificados en el sector público de la Generalitat de Cataluña. En la EGSP aparecen en la lista de entidades de Cataluña entre 2006 y 2011. Desde entonces, su gasto propio (personal, compras…) se suma al de la comunidad.</p>
-      <p><b>Cambios en la lista.</b> La lista de entidades de cada comunidad cambia con los años. Señalamos los años en que las entidades que aparecen, o las que dejan de aparecer, pesan juntas al menos un ${UMBRAL_ENT} % del gasto de la comunidad. Es un umbral nuestro: por debajo casi todo son fundaciones de investigación pequeñas. ${esc(AVISO_ENTIDADES)} Dos ejemplos de lo que se ve en las cifras:</p>
-      <ul>
-        <li>Baleares, 2013: dejan de aparecer cuatro fundaciones y empresas públicas que en 2012 sumaban 321 M€ (el 25 % del gasto). El gasto total de la comunidad pasa de 1.293 a 1.278 M€ y el del Servei de Salut, de 950 a 1.258 M€.</li>
-        <li>Cataluña, 2006: aparecen once entidades, casi todas consorcios sanitarios, que suman el 8 % del gasto de ese año. Los conciertos pasan de 2.565 a 2.522 M€, pero su peso baja del 35,5 % al 30,9 % porque el gasto total pasa de 7.227 a 8.152 M€.</li>
-      </ul>
-      <p>Al comparar un periodo en el que cambió la lista, parte de la diferencia puede deberse a ese cambio. No se puede rehacer la serie con las mismas entidades todos los años: la estadística no trae las cuentas de una entidad antes de que entre en la lista, ni dice qué parte de lo que se le pagaba antes contaba como concierto. Estos son todos los cambios que señalamos (${ENTIDADES.length}); los verás también en la evolución (al destacar la comunidad) y en su ficha:</p>
-      <div class="tabla-wrap"><table class="tabla"><thead><tr><th>Comunidad</th><th>Año</th><th>Cambio</th><th>Peso</th><th>Entidades</th></tr></thead><tbody>
-        ${ENTIDADES.map((e) => `<tr><td>${esc(NOMBRE[e.ccaa])}</td><td>${e.anio}</td><td>${e.cambio === "entra" ? "Aparecen" : "Dejan de aparecer"}</td><td>${pctTxt(e.peso)}</td><td>${esc(e.entidades.filter((x) => x.peso >= 0.5).map((x) => x.nombre).join("; ") || "Varias pequeñas")}${e.entidades.some((x) => x.peso < 0.5) && e.entidades.some((x) => x.peso >= 0.5) ? " y otras más pequeñas" : ""}</td></tr>`).join("")}
-      </tbody></table></div>
+      ${tema("sueldos", "Sueldos y guardias", `
+        ${meta("Boletines oficiales y tablas de los servicios de salud o los gobiernos autonómicos")}
+        <p class="m-enlaces"><a href="#datos?dato=hosp_retribuciones&amp;grafico=tabla">Retribución de especialistas</a> · <a href="#datos?dato=hosp_guardias">Guardias</a> · <a href="#datos?dato=ap_retribuciones">Medicina de familia</a></p>
+        <details class="pliegue" data-p="m-retribuciones" id="metodo-retribuciones"><summary>Retribución fija de especialistas hospitalarios</summary><div class="pliegue-c">
+          ${defs("retribuciones", "sueldos", esRetribucion)}
+          ${notasRetribuciones()}
+          <p><a href="#datos?dato=hosp_retribuciones&amp;grafico=tabla">Ver las cifras y la documentación de cada territorio</a>.</p></div></details>
+        <details class="pliegue" data-p="m-guardias" id="metodo-guardias"><summary>Guardias hospitalarias</summary><div class="pliegue-c">
+          ${notasGuardias()}
+          <p><a href="#datos?dato=hosp_guardias">Ver las tarifas y la documentación de cada territorio</a>.</p></div></details>
+        <details class="pliegue" data-p="m-familia" id="metodo-medicina-familia"><summary>Retribución de medicina de familia</summary><div class="pliegue-c">
+          ${defs("familia", "sueldos", esMedicinaFamilia)}
+          ${notasMedicinaFamilia()}
+          <p><a href="#datos?dato=ap_retribuciones">Ver la simulación y las fuentes de cada territorio</a>.</p></div></details>`)}
 
-      <h2 id="metodo-opinion">Lo que opina la gente</h2>
-      <h3>Barómetro Sanitario</h3>
-      <p>Fuente: Barómetro Sanitario, encuesta anual del Ministerio de Sanidad y el Centro de Investigaciones Sociológicas (CIS) a la población de 18 y más años: entre unas 7.200 y 7.800 entrevistas al año (de 2022 a 2025), en tres oleadas.</p>
-      <dl>${lista("opinion", (i) => !esECV(i))}</dl>
-      ${notasOpinion(null)}
-      <p><b>De dónde sale cada cifra.</b> Satisfacción y valoración del médico de familia: serie por comunidad del Ministerio. Atendidos en el día o al siguiente y días para el médico de familia: el Ministerio no publica la serie por comunidad, así que los calculamos con los microdatos del CIS de 2025, con su mismo método.</p>
-      <p><b>Cómo lo comprobamos.</b> Con los microdatos reproducimos exactamente la satisfacción y la valoración de 2025 de su serie, en las 17 comunidades, Ceuta y Melilla. En el acceso coinciden todas las cifras que da su informe anual: en España, 9,15 días de media, 21,8 % atendido en el día o al siguiente y 5,1 % que prefirió otra fecha; y los días de País Vasco (4,91), Asturias (5,45), Andalucía (11,16), Cataluña (10,59) y Ceuta (5,55). El cálculo usa la ponderación nacional, también dentro de cada comunidad, y en las valoraciones el «no sabe o no contesta» cuenta en el total.</p>
-      <p><b>Los días de espera son de atención primaria.</b> No tienen que ver con las listas de espera de la web, que son de operaciones y consultas con el especialista (registro SISLE-SNS). Aquí se pregunta a la gente por su última visita al médico de familia.</p>
+      ${tema("prevencion", "Prevención", `
+        ${meta("SIVAMIN (Sanidad)", "Encuesta de Salud de España (INE y Sanidad)")}
+        ${defs("prevencion", "prevencion")}
+        ${plegable("m-prevencion-notas", "Fuentes y notas", notasRecursos("sivamin") + notasRecursos("esde"))}`)}
 
-      <h3>Necesidad de atención médica no cubierta</h3>
-      <p>${esc(IND.acceso_no_cubierto.desc)}</p>
-      ${notasECV()}
+      ${tema("resultados", "Resultados en salud", `
+        ${meta("INE · Indicadores Demográficos Básicos y Movimiento Natural de la Población", "Sanidad · años de vida saludable")}
+        ${resultadosClave}
+        ${defs("resultados", "resultados")}
+        ${plegable("m-resultados-notas", "Fuentes y notas", resultadosResto + notasVidaSaludable())}`)}
 
-      <h2 id="metodo-recursos">Atención primaria y hospitales</h2>
-      <h3>Profesionales de atención primaria</h3>
-      <dl>${lista("primaria")}</dl>
-      ${notasRecursos("siap")}
-      <h3>Recursos, actividad y reingresos hospitalarios</h3>
-      <dl>${lista("hospitales", (i) => !esRetribucion(i) && !esGuardia(i))}</dl>
-      ${notasRecursos("siae")}
-      ${notasRecursos("rae")}
-      ${notasRecursos("icmbd")}
-      <h2 id="metodo-sueldos">Sueldos y guardias</h2>
-      <h3 id="metodo-retribuciones">Retribución fija de especialistas hospitalarios</h3>
-      <dl>${lista("sueldos", esRetribucion)}</dl>
-      ${notasRetribuciones()}
-      <p><a href="#datos?dato=hosp_retribuciones&amp;grafico=tabla">Ver las cifras y la documentación de cada territorio</a>.</p>
-      <h3 id="metodo-guardias">Guardias hospitalarias</h3>
-      ${notasGuardias()}
-      <p><a href="#datos?dato=hosp_guardias">Ver las tarifas y la documentación de cada territorio</a>.</p>
-      <h3 id="metodo-medicina-familia">Retribución de medicina de familia</h3>
-      <dl>${lista("sueldos", esMedicinaFamilia)}</dl>
-      ${notasMedicinaFamilia()}
-      <p><a href="#datos?dato=ap_retribuciones">Ver la simulación y las fuentes de cada territorio</a>.</p>
+      ${tema("inflacion", "Descontar la inflación", `
+        ${meta("INE · IPC general nacional, media anual", `+${subida} % de ${ANIOS[0]} a ${ULT}`)}
+        <p>Un euro de ${ANIOS[0]} no compra lo mismo que uno de ${ULT}: los precios han subido un ${subida} % (IPC general nacional del INE, media anual). Con «Descontando la inflación», cada año se expresa en euros de ${ULT}, así que el crecimiento que ves es real. Solo afecta a los datos en euros; los porcentajes no cambian, porque suben a la vez el gasto y aquello con lo que se compara.</p>
+        <p>Usamos el IPC nacional para todas las comunidades, como es habitual al comparar gasto público entre regiones. El IPC de cada comunidad mide cómo cambian los precios de la cesta de los hogares, no los costes sanitarios, y no permite comparar niveles de precios entre comunidades.</p>`)}
 
-      <h2 id="metodo-prevencion">Prevención</h2>
-      <dl>${lista("prevencion")}</dl>
-      ${notasRecursos("sivamin")}
-      ${notasRecursos("esde")}
+      ${EDAD ? tema("edad", "Gasto ajustado por edad", `
+        ${meta("Cálculo nuestro con datos oficiales", `desde ${EDAD.anios[0]}`)}
+        <p>Las comunidades con más población mayor necesitan gastar más por habitante: una persona de 80 años necesita más atención que una de 30. En «Gasto por habitante» puedes elegir «Ajustado por edad» para ver el gasto corrigiendo ese efecto. Por defecto se muestra el dato oficial, sin ajustar.</p>
+        ${plegable("m-edad-como", "Cómo se calcula", `
+          <p><b>Cómo se calcula.</b> Gasto de la comunidad ÷ su <b>población protegida equivalente</b>, reescalado para que el conjunto de las 17 no cambie. En la práctica, el gasto por habitante se divide entre un «factor de edad»: mayor que 1 si la comunidad necesita más gasto por su población que la media de las 17, menor que 1 si necesita menos.</p>
+          <p><b>Qué es la población protegida equivalente.</b> Es la población con tarjeta sanitaria de cada servicio de salud, ponderada por edad con los pesos del artículo 9 de la <a href="${URL_LEY}">Ley 22/2009</a> (${tramosEdad()}). Es la variable con la que el sistema de financiación autonómica reparte el dinero de la sanidad. El Ministerio de Sanidad la certifica cada año y Hacienda la publica en los anexos de la <a href="${URL_LIQ}">liquidación del sistema de financiación</a>. De 2009 a 2020 esos certificados son documentos escaneados: hemos transcrito sus cifras y comprobado que la suma de las comunidades da el total y que coinciden con los cuadros de la liquidación.</p>
+          <p><b>Por qué desde ${EDAD.anios[0]}.</b> Hay certificados desde ${EDAD.aniosPPE[0]}, pero según Hacienda la población protegida se calcula con la base de datos de tarjeta sanitaria «desde el 2013» (<a href="${URL_INF}">informe sobre la población ajustada, 2021</a>, pág. 178). Las cifras de antes y de después no son comparables, así que el ajuste empieza en ${EDAD.anios[0]}.</p>`)}
+        ${plegable("m-edad-limites", "Límites (5)", `<ul>
+          <li>No es una cifra del Ministerio de Sanidad, sino un cálculo nuestro con dos datos oficiales.</li>
+          <li>Los pesos por edad de la ley se calcularon con datos de 2001. En 2026 se aprobó un nuevo modelo de financiación con 20 tramos de edad y pesos actualizados; los cambiaremos cuando se publiquen.</li>
+          <li>La población equivalente solo cuenta a quien atiende el servicio de salud de cada comunidad (por ejemplo, no a los mutualistas que eligieron una aseguradora privada). Por eso el ajuste corrige la edad y también la población que de verdad atiende cada servicio de salud.</li>
+          <li>Solo corrige la edad. No tiene en cuenta otras diferencias, como la dispersión de la población, los costes o la insularidad.</li>
+          <li>Se aplica al gasto total por habitante, no a la farmacia ni a los conciertos, que tienen su propia relación con la edad.</li>
+        </ul>`)}`) : ""}
 
-      <h2 id="metodo-resultados">Resultados en salud</h2>
-      <dl>${lista("resultados")}</dl>
-      ${notasResultados()}
-      ${notasVidaSaludable()}
+      ${tema("comparar", "Comparar comunidades", `
+        <ul class="m-puntos">
+          <li><b>Medias simples:</b> cada comunidad cuenta igual, sea grande o pequeña. Por eso la media del gasto por habitante no coincide con la que publica el Ministerio para el conjunto de las comunidades, que divide el gasto total entre la población total y en la que pesan más las comunidades grandes${GASTO_HAB_CONJUNTO[ULT] ? `: en ${ULT}, ${fmt(media(valores(IND.gasto_hab, ULT)), "eur_hab")} de media simple frente a ${fmt(GASTO_HAB_CONJUNTO[ULT], "eur_hab")} del conjunto (<a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/gastoSanitario2005/tablasEstEGSP/Principales_resultados.pdf">Principales resultados de la EGSP</a>, tabla 5)` : ""}.</li>
+          <li><b>Colores del mapa:</b> en gasto, cinco tramos de 3 o 4 comunidades cada uno, de menos a más. En listas de espera, el color dice si la comunidad está por encima (rojo) o por debajo (azul) de la media, en gris si está cerca.</li>
+          <li><b>Ceuta y Melilla</b> aparecen aparte en listas de espera: su sanidad la gestiona el Ministerio (INGESA) y su población es muy pequeña. No cuentan para medias, puestos ni colores. En gasto no aparecen, porque el Excel solo recoge la parte del INGESA.</li>
+        </ul>
+        ${plegable("m-comparar-xy", "Gasto frente a espera: qué dice y qué no dice el gráfico", `<p>El gráfico describe si las comunidades que más gastan esperan más o menos; no mide causas. Damos dos correlaciones (Pearson y por rangos, Spearman) y solo hablamos de relación si ambas superan el umbral a partir del cual no se pueden atribuir fácilmente al azar (con 17 comunidades, ±0,48). Como se pueden mirar muchas combinaciones de espera y especialidad, alrededor del 5 % superará ese umbral solo por azar: por eso, cuando aparece, la llamamos «posible relación». Aunque la haya, no prueba que una cosa cause la otra: influyen la edad, la dispersión, las derivaciones a la concertada, el seguro privado, la organización de cada servicio y cómo se registran las listas. Además, compara comunidades, no personas, y el gasto (${ULT}) y la espera (${DATA.corteListas}) no son del mismo momento.</p>`)}`)}
 
-      <h2 id="metodo-notas">Notas del Ministerio</h2>
-      <p>El Ministerio explica algunos saltos en las series de gasto de cada comunidad. Aparecen también en el gráfico de evolución (al destacar la comunidad) y en su ficha.</p>
-      <ul>${NOTAS.slice().sort((a, b) => NOMBRE[a.ccaa].localeCompare(NOMBRE[b.ccaa], "es") || a.anio - b.anio).map((n) => `<li><b>${esc(NOMBRE[n.ccaa])}, ${n.anio}.</b> ${esc(n.texto)}</li>`).join("")}</ul>
+      ${tema("entidades", "Conciertos y entidades que cuenta la estadística", `
+        ${meta("Metodología de la EGSP", `umbral de cambios: ${UMBRAL_ENT} % del gasto`)}
+        <p><b>Qué es un concierto.</b> La <a href="${MET_EGSP}">metodología de la EGSP</a> llama conciertos a la asistencia prestada «con recursos patrimoniales ajenos a aquella entidad que financia la asistencia», y añade que «pueden estar suscritos con profesionales, instituciones o empresas que sean de titularidad pública o privada» (pág. 15). En otro apartado, el mismo documento se refiere a ellos como «producción privada» (pág. 6). Recogemos las dos formulaciones; la definición formal incluye centros públicos y privados.</p>
+        ${plegable("m-entidades-que", "Qué se clasifica como concierto y qué entidades suma la estadística", `
+          <p>De esa definición se deduce que cuánto se clasifica como concierto depende de cómo organiza cada comunidad sus servicios: lo que presta con medios propios o con entidades de su sector público no es concierto; lo que contrata con centros ajenos, sí. Por eso el peso de los conciertos no mide por sí solo cuánta asistencia pública prestan centros privados. Lo mostramos en porcentaje del gasto y en euros por habitante.</p>
+          <p><b>Qué entidades cuenta la estadística.</b> La EGSP recoge el gasto de las unidades del sector Administraciones Públicas según el Sistema Europeo de Cuentas, incluidas las instituciones sin fines de lucro «controladas y financiadas principalmente por las AAPP» y las empresas públicas sanitarias con «financiación mayoritaria» de las administraciones (pág. 6). Al sumar, elimina los pagos entre administraciones públicas para no contar dos veces el mismo dinero: el gasto se anota en la entidad que presta el servicio (pág. 13).</p>
+          <p>Ejemplo: según el <a href="${INV_IGAE}">inventario de entidades del sector público de la IGAE</a> (Ministerio de Hacienda, actualizado el 17/09/2025), el Hospital Clínic de Barcelona, el Consorci Mar Parc de Salut de Barcelona, el Consorci Corporació Sanitària Parc Taulí o la Fundació de Gestió Sanitària de l'Hospital de la Santa Creu i Sant Pau están clasificados en el sector público de la Generalitat de Cataluña. En la EGSP aparecen en la lista de entidades de Cataluña entre 2006 y 2011. Desde entonces, su gasto propio (personal, compras…) se suma al de la comunidad.</p>`)}
+        ${plegable("m-entidades-cambios", "Cambios en la lista de entidades: criterio y ejemplos", `
+          <p><b>Cambios en la lista.</b> La lista de entidades de cada comunidad cambia con los años. Señalamos los años en que las entidades que aparecen, o las que dejan de aparecer, pesan juntas al menos un ${UMBRAL_ENT} % del gasto de la comunidad. Es un umbral nuestro: por debajo casi todo son fundaciones de investigación pequeñas. ${esc(AVISO_ENTIDADES)} Dos ejemplos de lo que se ve en las cifras:</p>
+          <ul>
+            <li>Baleares, 2013: dejan de aparecer cuatro fundaciones y empresas públicas que en 2012 sumaban 321 M€ (el 25 % del gasto). El gasto total de la comunidad pasa de 1.293 a 1.278 M€ y el del Servei de Salut, de 950 a 1.258 M€.</li>
+            <li>Cataluña, 2006: aparecen once entidades, casi todas consorcios sanitarios, que suman el 8 % del gasto de ese año. Los conciertos pasan de 2.565 a 2.522 M€, pero su peso baja del 35,5 % al 30,9 % porque el gasto total pasa de 7.227 a 8.152 M€.</li>
+          </ul>
+          <p>Al comparar un periodo en el que cambió la lista, parte de la diferencia puede deberse a ese cambio. No se puede rehacer la serie con las mismas entidades todos los años: la estadística no trae las cuentas de una entidad antes de que entre en la lista, ni dice qué parte de lo que se le pagaba antes contaba como concierto.</p>`)}
+        ${plegable("m-entidades-tabla", `Todos los cambios que señalamos (${ENTIDADES.length})`, `<p>Los verás también en la evolución (al destacar la comunidad) y en su ficha.</p>
+          <div class="tabla-wrap"><table class="tabla"><thead><tr><th>Comunidad</th><th>Año</th><th>Cambio</th><th>Peso</th><th>Entidades</th></tr></thead><tbody>
+          ${ENTIDADES.map((e) => `<tr><td>${esc(NOMBRE[e.ccaa])}</td><td>${e.anio}</td><td>${e.cambio === "entra" ? "Aparecen" : "Dejan de aparecer"}</td><td>${pctTxt(e.peso)}</td><td>${esc(e.entidades.filter((x) => x.peso >= 0.5).map((x) => x.nombre).join("; ") || "Varias pequeñas")}${e.entidades.some((x) => x.peso < 0.5) && e.entidades.some((x) => x.peso >= 0.5) ? " y otras más pequeñas" : ""}</td></tr>`).join("")}
+          </tbody></table></div>`)}`)}
 
-      <h2 id="metodo-calidad">Avisos de calidad: cómo revisamos los datos</h2>
-      <p>Además de las notas del Ministerio, revisamos los datos de forma automática cada vez que se actualiza la web:</p>
-      <ul>
-        <li><b>Que se han leído bien.</b> Al extraer el Excel comprobamos que los porcentajes cuadran con los importes y que la población implícita (gasto total entre gasto por habitante) cambia con suavidad cada año. Al extraer el PDF de listas de espera comprobamos que los totales cuadran con la suma de especialidades y que pacientes y tasas son coherentes.</li>
-        <li><b>Que son coherentes.</b> Las series de gasto cubren las 17 comunidades en todos los años. Los porcentajes están entre 0 y 100 y la farmacia nunca supera al gasto total. En las listas de espera, los informes pueden dejar huecos por comunidad, especialidad o proceso.</li>
-        <li><b>Variaciones inusuales.</b> Para cada dato y año comparamos el cambio de cada comunidad con el de las demás. Si se aleja mucho de lo normal ese año (más de 4 veces la dispersión típica y más de ${CRIT_TXT}), lo señalamos. Si el Ministerio tiene una nota para ese año, mostramos la nota; si no, avisamos de que la cifra es la oficial pero no tiene explicación publicada.</li>
-      </ul>
-      <p>Estas son las variaciones inusuales que el Ministerio no explica (${AVISOS.length}). No significan que el dato esté mal: puede deberse a cambios contables, a pagos extraordinarios o a otras causas que la estadística no detalla.</p>
-      <div class="tabla-wrap"><table class="tabla"><thead><tr><th>Comunidad</th><th>Dato</th><th>Año</th><th>Cambio</th><th>Mediana del año</th></tr></thead><tbody>
-        ${AVISOS.map((a) => `<tr><td>${esc(NOMBRE[a.ccaa])}</td><td>${esc(IND[a.indicador].corto)}</td><td>${a.anio}</td><td>${firmado(a.cambio, a.unidad === "%" ? 0 : 1)}${a.unidad === "%" ? " %" : " p."}</td><td>${firmado(a.mediana, a.unidad === "%" ? 0 : 1)}${a.unidad === "%" ? " %" : " p."}</td></tr>`).join("")}
-      </tbody></table></div>
-      <p>Listas de espera: usamos ${DATA.versionListas ? `el fichero <b>${esc(DATA.versionListas.fichero)}</b>${DATA.versionListas.rectificado ? ", la <b>versión rectificada</b> que publicó el Ministerio" : ""}${DATA.versionListas.fecha_pdf ? ` (fecha del documento: ${DATA.versionListas.fecha_pdf.split("-").reverse().join("/")})` : ""}` : "el último informe publicado"}. Si comparas con otra versión del mismo informe, las cifras pueden no coincidir.${DATA.notasListas.length ? ` Notas del informe: ${DATA.notasListas.map((t) => esc(t)).join(" ")}` : ""}</p>
+      ${tema("notas", "Notas del Ministerio", `
+        <p>El Ministerio explica algunos saltos en las series de gasto de cada comunidad. Aparecen también en el gráfico de evolución (al destacar la comunidad) y en su ficha.</p>
+        ${plegable("m-notas-lista", `Ver todas las notas (${NOTAS.length})`, `<ul>${NOTAS.slice().sort((a, b) => NOMBRE[a.ccaa].localeCompare(NOMBRE[b.ccaa], "es") || a.anio - b.anio).map((n) => `<li><b>${esc(NOMBRE[n.ccaa])}, ${n.anio}.</b> ${esc(n.texto)}</li>`).join("")}</ul>`)}`)}
 
-      <h2 id="metodo-limites">Lo que no dicen estos datos</h2>
-      <ul>
-        <li><b>La edad de la población:</b> las comunidades más envejecidas necesitan gastar más por habitante. El gasto que mostramos por defecto no está ajustado por edad; en «Gasto por habitante» puedes verlo ajustado desde ${EDAD ? EDAD.anios[0] : ""} (<a href="#metodo-edad">cómo se calcula</a>).</li>
-        <li><b>La calidad:</b> gastar más o menos, o esperar más o menos, no mide por sí solo si la atención es mejor o peor.</li>
-        <li><b>La sanidad privada y las mutualidades</b> (MUFACE, ISFAS, MUGEJU) no están en el gasto público de las comunidades.</li>
-        <li><b>La atención primaria:</b> el SISLE no mide cuánto se tarda en conseguir cita con el médico de familia.</li>
-      </ul>
-      <p>¿Has visto un error? Puedes comprobar cada cifra en las fuentes enlazadas al pie, descargar los datos en CSV desde la tabla o revisar el código en GitHub.</p>`;
+      ${tema("calidad", "Avisos de calidad: cómo revisamos los datos", `
+        <p>Además de las notas del Ministerio, revisamos los datos de forma automática cada vez que se actualiza la web:</p>
+        <ul class="m-puntos">
+          <li><b>Que se han leído bien.</b> Al extraer el Excel comprobamos que los porcentajes cuadran con los importes y que la población implícita (gasto total entre gasto por habitante) cambia con suavidad cada año. Al extraer el PDF de listas de espera comprobamos que los totales cuadran con la suma de especialidades y que pacientes y tasas son coherentes.</li>
+          <li><b>Que son coherentes.</b> Las series de gasto cubren las 17 comunidades en todos los años. Los porcentajes están entre 0 y 100 y la farmacia nunca supera al gasto total. En las listas de espera, los informes pueden dejar huecos por comunidad, especialidad o proceso.</li>
+          <li><b>Variaciones inusuales.</b> Para cada dato y año comparamos el cambio de cada comunidad con el de las demás. Si se aleja mucho de lo normal ese año (más de 4 veces la dispersión típica y más de ${CRIT_TXT}), lo señalamos. Si el Ministerio tiene una nota para ese año, mostramos la nota; si no, avisamos de que la cifra es la oficial pero no tiene explicación publicada.</li>
+        </ul>
+        ${plegable("m-calidad-tabla", `Variaciones inusuales que el Ministerio no explica (${AVISOS.length})`, `<p>No significan que el dato esté mal: puede deberse a cambios contables, a pagos extraordinarios o a otras causas que la estadística no detalla.</p>
+          <div class="tabla-wrap"><table class="tabla"><thead><tr><th>Comunidad</th><th>Dato</th><th>Año</th><th>Cambio</th><th>Mediana del año</th></tr></thead><tbody>
+          ${AVISOS.map((a) => `<tr><td>${esc(NOMBRE[a.ccaa])}</td><td>${esc(IND[a.indicador].corto)}</td><td>${a.anio}</td><td>${firmado(a.cambio, a.unidad === "%" ? 0 : 1)}${a.unidad === "%" ? " %" : " p."}</td><td>${firmado(a.mediana, a.unidad === "%" ? 0 : 1)}${a.unidad === "%" ? " %" : " p."}</td></tr>`).join("")}
+          </tbody></table></div>`)}
+        ${plegable("m-calidad-version", "Versión de los informes de listas de espera", `<p>Listas de espera: usamos ${DATA.versionListas ? `el fichero <b>${esc(DATA.versionListas.fichero)}</b>${DATA.versionListas.rectificado ? ", la <b>versión rectificada</b> que publicó el Ministerio" : ""}${DATA.versionListas.fecha_pdf ? ` (fecha del documento: ${DATA.versionListas.fecha_pdf.split("-").reverse().join("/")})` : ""}` : "el último informe publicado"}. Si comparas con otra versión del mismo informe, las cifras pueden no coincidir.${DATA.notasListas.length ? ` Notas del informe: ${DATA.notasListas.map((t) => esc(t)).join(" ")}` : ""}</p>`)}`)}
+
+      <p class="m-error">¿Has visto un error? Puedes comprobar cada cifra en las fuentes enlazadas al pie, descargar los datos en CSV desde la tabla o revisar el código en GitHub.</p>
+      </div>`;
     $("#m-cuerpo").dataset.listo = "1";
-    // los enlaces del índice no deben cambiar de vista: desplazan dentro de la sección
-    $("#m-cuerpo").querySelectorAll(".indice a").forEach((a) => a.onclick = (e) => { e.preventDefault(); document.getElementById(a.getAttribute("href").slice(1)).scrollIntoView({ behavior: "smooth" }); });
+    // El índice desplaza dentro de la sección (sin cambiar de vista) y marca el apartado que se está leyendo.
+    $("#m-cuerpo").querySelectorAll(".indice a").forEach((a) => a.onclick = (e) => { e.preventDefault(); irAMetodo(a.getAttribute("href").slice(1), true); });
+    const enlaces = new Map([...$("#m-cuerpo").querySelectorAll(".indice a")].map((a) => [a.getAttribute("href").slice(1), a]));
+    const visibles = new Set();
+    const obs = new IntersectionObserver((entradas) => {
+      entradas.forEach((en) => en.isIntersecting ? visibles.add(en.target.id) : visibles.delete(en.target.id));
+      const actual = [...enlaces.keys()].find((id) => visibles.has(id));
+      if (!actual) return;
+      enlaces.forEach((a, id) => a.toggleAttribute("aria-current", id === actual));
+      const a = enlaces.get(actual), nav = a.parentElement;
+      if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: a.offsetLeft - 16, behavior: "smooth" });
+    }, { rootMargin: "-15% 0px -70% 0px" });
+    $("#m-cuerpo").querySelectorAll(".m-tema, .m-clave").forEach((s) => obs.observe(s));
+  }
+  // Ir a un apartado de «Cómo leer los datos»: abre los desplegables que lo contienen y desplaza hasta él.
+  function irAMetodo(id, suave = false) {
+    const e = document.getElementById(id); if (!e) return;
+    for (let d = e.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+    e.scrollIntoView({ behavior: suave ? "smooth" : "auto" });
   }
 
   // ---------- navegación ----------
@@ -2938,13 +2992,14 @@ export function iniciar(DATA: DatosApp): void {
     }
     else if (h === "comunidad") S.vista = "comunidad";
     else if (h === "metodo") S.vista = "metodo";
-    else if (h.startsWith("metodo-")) { S.vista = "metodo"; render(); const e = document.getElementById(h); if (e) e.scrollIntoView(); return; }
+    else if (h.startsWith("metodo-")) { S.vista = "metodo"; render(); irAMetodo(h); return; }
     else { S.vista = "datos"; if (qs) leerEnlace(qs); } // #portada y #explorar (enlaces antiguos) llevan aquí
     pararPlay(); if ($("#ajustes").open) $("#ajustes").close(); render(); window.scrollTo(0, 0);
   }
   // Fechas de los textos fijos, sacadas de los datos (así no se quedan viejas al actualizar).
   $("#p-intro").textContent = `Datos oficiales del Ministerio de Sanidad: gasto de ${ANIOS[0]} a ${ULT}, listas de espera de ${periodo(IND.q_dias, 0)} a ${periodo(IND.q_dias, ULT_CORTE)}, el Barómetro Sanitario (encuesta, con el CIS) de ${DATA.barometro.primerAnioMetodo} a ${Math.max(...DATA.inds.filter((i) => i.grupo === "opinion").map((i) => i.fechas.at(-1)))}, profesionales de atención primaria de ${primero(IND.ap_pob_medico)} a ${ultimo(IND.ap_pob_medico)} y actividad y recursos de los hospitales de ${primero(IND.hosp_camas_sns)} a ${ultimo(IND.hosp_camas_sns)}. Del INE, esperanza de vida y mortalidad infantil de ${primero(IND.res_esperanza)} a ${ultimo(IND.res_esperanza)}.`;
   $("#p-intro-movil").textContent = $("#p-intro").textContent;
+  $("#f-ver").textContent = `Ver las ${document.querySelectorAll(".pie-fuentes li").length} fuentes`;
   $("#f-gasto").textContent = `gasto real ${ANIOS[0]}-${ULT}` + (DATA.prov.length ? `; ${DATA.prov.join(" y ")} provisionales` : "");
   {
     const rect = DATA.versionListas && DATA.versionListas.rectificado
