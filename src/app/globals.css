@@ -238,8 +238,16 @@ select { border: 1px solid var(--line); background: var(--surface); border-radiu
 
 /* Pie con fuentes */
 .pie-fuentes { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 0.82rem; color: var(--muted); }
-.pie-fuentes h2 { font-size: 0.95rem; color: var(--fg); margin-bottom: 6px; }
-.pie-fuentes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.pie-fuentes h2 { display: inline; font-size: 0.95rem; color: var(--fg); }
+.pie-fuentes ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+/* Fuentes plegadas: una línea con los organismos; el detalle, al abrir */
+.pie-detalle summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; width: fit-content; }
+.pie-detalle summary::-webkit-details-marker { display: none; }
+.pie-ver { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.pie-ver::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform 0.15s; }
+.pie-detalle[open] .pie-ver::after { transform: translateY(1px) rotate(-135deg); }
+.pie-detalle summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.pie-detalle + p { margin-top: 10px; }
 .pie-fuentes a { color: var(--accent); }
 
 /* Página única: mapa arriba, detalle (ranking/evolución/tabla) debajo */
@@ -273,19 +281,53 @@ svg [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .leyenda-vs { display: inline-flex; gap: 12px; align-items: center; }
 .leyenda-vs i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
 .ind .vs { font-size: 0.78rem; color: var(--muted); }
-/* Cómo leer los datos */
-.metodo { max-width: 760px; padding-block: 24px 8px; }
+/* Cómo leer los datos: índice lateral fijo + tarjetas por tema, con el detalle plegado */
+.metodo { padding-block: 24px 8px; display: grid; gap: 0 40px; grid-template-columns: minmax(0, 1fr); }
+.metodo .m-cab { max-width: 760px; }
 .metodo h1 { font-size: clamp(1.7rem, 3.6vw, 2.4rem); line-height: 1.1; }
-.metodo h2 { font-size: 1.15rem; margin-top: 28px; }
+.metodo h2 { font-size: 1.15rem; }
+.metodo h3 { font-size: 1rem; margin-top: 18px; }
 .metodo p, .metodo li { line-height: 1.6; }
 .metodo ul { padding-left: 20px; }
-.metodo dl { display: grid; gap: 10px; margin: 10px 0 0; }
-.metodo dt { font-weight: 700; }
-.metodo dd { margin: 2px 0 0; color: var(--muted); }
 .metodo a { color: var(--accent); }
-.metodo .indice { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.9rem; margin-top: 14px; }
+.metodo .indice { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  margin: 8px calc(-1 * max(16px, env(safe-area-inset-left, 0px))) 4px; padding: 8px max(16px, env(safe-area-inset-left, 0px));
+  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); font-size: 0.88rem; }
+.metodo .indice::-webkit-scrollbar { display: none; }
+.metodo .indice a { flex: none; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); text-decoration: none; color: var(--fg); font-weight: 600; }
+.metodo .indice a[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.metodo .indice-g { display: none; }
+.m-temas { display: grid; gap: 16px; min-width: 0; max-width: 760px; }
+.m-tema, .m-clave { scroll-margin-top: 64px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+.m-tema > p, .m-clave > p { margin: 10px 0 0; }
+.m-clave { background: var(--note-bg); border-color: color-mix(in srgb, var(--note) 35%, transparent); }
+.m-clave h2 { color: var(--note); }
+.m-clave ul { margin: 8px 0 0; display: grid; gap: 6px; }
+.m-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 !important; }
+.m-meta span { font-size: 0.78rem; font-weight: 600; color: var(--muted); background: var(--surface-2); border-radius: 6px; padding: 2px 8px; line-height: 1.5; }
+.m-puntos { margin: 10px 0 0; display: grid; gap: 8px; }
+.m-enlaces { font-size: 0.9rem; }
+.metodo .pliegue { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; scroll-margin-top: 64px; }
+.metodo .pliegue .pliegue { border-top: 0; padding-top: 0; }
+.metodo .pliegue-c { color: var(--fg); }
+.metodo dl.defs { columns: 2 260px; column-gap: 8px; margin: 10px 0 4px; }
+.metodo dl.defs > div { break-inside: avoid; margin-bottom: 8px; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.metodo dl.defs dt { font-weight: 700; font-size: 0.9rem; line-height: 1.35; }
+.metodo dl.defs dd { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
+.m-error { color: var(--muted); font-size: 0.9rem; }
 .metodo .tabla th:first-child, .metodo .tabla td:first-child { width: auto; color: var(--fg); }
 .metodo .tabla td:nth-child(2) { text-align: left; }
+@media (min-width: 1000px) {
+  .metodo { grid-template-columns: 210px minmax(0, 1fr); }
+  .metodo .m-cab { grid-column: 1 / -1; margin-bottom: 18px; }
+  .metodo .indice { position: sticky; top: 16px; align-self: start; flex-direction: column; gap: 2px; overflow: visible; margin: 0; padding: 0; background: none; backdrop-filter: none; max-height: calc(100vh - 32px); overflow-y: auto; }
+  .metodo .indice a { padding: 5px 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-weight: 500; }
+  .metodo .indice a:hover { color: var(--fg); background: var(--surface-2); }
+  .metodo .indice a[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+  .metodo .indice-g { display: block; margin: 14px 10px 4px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .m-tema, .m-clave { scroll-margin-top: 16px; }
+  .metodo .pliegue { scroll-margin-top: 16px; }
+}
 .notas-oficiales ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 .notas-oficiales a, .notas-min a { color: var(--accent); }
 .periodo { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.9rem; color: var(--muted); }

@@ -18,6 +18,11 @@ Proyecto: web estática (Next.js + TypeScript) que compara datos sanitarios púb
 - Datos primero: las explicaciones (definiciones, notas, avisos, cambios de entidades) van plegadas con
   `plegable()` de `ui.ts` (un `<details>` con recuento en el resumen, que recuerda si estaba abierto). En la
   evolución, marcas pequeñas sin números; el detalle, en el recuadro del año y en el desplegable.
+- «Cómo leer los datos» (`renderMetodo()`): índice lateral fijo (en móvil, fila de botones), «Lo que no dicen estos datos»
+  arriba y una tarjeta por tema (`section.m-tema` con id `metodo-…`, fuente y periodo como etiquetas, lo esencial a la
+  vista y definiciones, notas y tablas plegadas). Los enlaces `#metodo-…` pasan por `irAMetodo()`, que abre los
+  desplegables que contienen el destino: un id nuevo dentro de un desplegable funciona sin más. El pie de fuentes va
+  plegado (una línea con los organismos).
 
 ## Reglas de datos
 

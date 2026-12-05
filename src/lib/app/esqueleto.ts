@@ -152,7 +152,8 @@ export const ESQUELETO = `<div class="wrap">
   </section>
 
   <footer class="pie-fuentes">
-    <h2>Fuentes</h2>
+    <details class="pie-detalle">
+    <summary><h2>Fuentes</h2> <span class="pie-resumen">Ministerio de Sanidad, INE, CIS e Instituto Geográfico Nacional</span> <span class="pie-ver" id="f-ver">Ver detalle</span></summary>
     <ul>
       <li>Gasto: Ministerio de Sanidad, <a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/sisInfSanSNS/finGastoSanit.htm">Estadística de Gasto Sanitario Público</a> (<span id="f-gasto">gasto real</span>).</li>
       <li>Listas de espera: Ministerio de Sanidad, <a href="https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/listaEspera.htm">SISLE-SNS</a>, datos por comunidad autónoma (<span id="f-listas">último corte</span>).</li>
@@ -164,6 +165,7 @@ export const ESQUELETO = `<div class="wrap">
       <li>Inflación: INE, <a href="https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&amp;cid=1254736176802&amp;menu=ultiDatos&amp;idp=1254735976607">Índice de Precios de Consumo</a>, índice general nacional, media anual.</li>
       <li>Mapa: Instituto Geográfico Nacional, vía <a href="https://github.com/martgnz/es-atlas">es-atlas</a> (CC BY 4.0).</li>
     </ul>
+    </details>
     <p>Junto a los gráficos se indican el periodo, la fuente y la referencia. Las definiciones están en <a href="#metodo">Cómo leer los datos</a>. Código y datos: <a href="https://github.com/SergioAnes/sanidad-ccaa">GitHub</a>.
     Contamos las visitas de forma anónima y sin cookies (Vercel Web Analytics).</p>
   </footer>
