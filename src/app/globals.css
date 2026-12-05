@@ -212,6 +212,11 @@ select { border: 1px solid var(--line); background: var(--surface); border-radiu
 .ficha-cab h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.05; }
 .ficha-cab .resumen { color: var(--muted); max-width: 60ch; margin: 10px 0 0; font-size: 1.02rem; }
 .ficha-cab .tilemap { margin-top: 8px; }
+/* Elegir comunidad es la acción principal de la ficha: mismo estilo que el selector «Tu comunidad» de Datos (borde de
+   acento, negrita); «Comparar con» queda como opción secundaria. */
+.ficha-cab label[for="c-sel"] { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+#c-sel { margin-top: 6px; font-size: 1.05rem; font-weight: 700; color: var(--fg); border: 1.5px solid var(--accent); padding: 9px 12px; max-width: 100%; box-shadow: 0 0 0 4px var(--accent-soft); }
+#c-sel:hover { background: var(--accent-soft); }
 .bloque { margin-top: 22px; }
 .bloque h2 { font-size: 1.2rem; }
 .bloque .sub { color: var(--muted); font-size: 0.85rem; margin: 4px 0 10px; }
@@ -294,7 +299,7 @@ svg [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .comparar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 14px; font-size: 0.88rem; color: var(--muted); }
 .comparar[hidden] { display: none; }
 .comparar label { font-weight: 600; }
-.comparar select { font-weight: 600; color: var(--fg); }
+.comparar select { font-weight: 500; color: var(--fg); padding: 5px 8px; }
 .leyenda-vs { display: inline-flex; gap: 12px; align-items: center; }
 .leyenda-vs i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
 .ind .vs { font-size: 0.78rem; color: var(--muted); }
