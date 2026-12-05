@@ -1394,7 +1394,7 @@ export function iniciar(DATA: DatosApp): void {
   const intervalo = (ind, id, a) => { const v = ind.serie[id]?.[a], m = ind.margen[id]?.[a]; return v == null || m == null ? "" : `entre ${fmt(v - m, ind.unidad)} y ${fmt(v + m, ind.unidad)}`; };
   function fuentesOpinion() {
     const F = DATA.barometro.fuentes;
-    return `<a href="${F.serie.url}">${esc(F.serie.texto)}</a> (fichero <a href="${F.serie.url_fichero}">${esc(F.serie.fichero)}</a>); <a href="${F.informe.url}">${esc(F.informe.texto)}</a>; microdatos del CIS: ${F.microdatos.map((m) => `<a href="${m.url}">${m.anio}, estudio ${m.estudio}</a>`).join(", ")}.`;
+    return `<a href="${F.serie.url}">${esc(F.serie.texto)}</a> (fichero <a href="${F.serie.url_fichero}">${esc(F.serie.fichero)}</a>); <a href="${F.informe.url}">${esc(F.informe.texto)}</a>; microdatos del CIS: ${[...new Set(F.microdatos.map((m) => m.anio))].map((anio) => { const l = F.microdatos.filter((m) => m.anio === anio); return `${anio}: ${l.length > 1 ? "estudios" : "estudio"} ${listaY(l.map((m) => `<a href="${m.url}">${m.estudio}</a>`))}`; }).join("; ")}.`;
   }
   function notasECV() {
     const F = DATA.accesoReingresos.acceso;
@@ -1402,10 +1402,23 @@ export function iniciar(DATA: DatosApp): void {
       <p><b>Cambio de cuestionario en 2015.</b> Desde ese año el INE pregunta por separado si la persona necesitó asistencia y si la recibió. La serie que mostramos empieza en 2015.</p>
       <p><b>Fuentes.</b> <a href="${F.tabla}">Tabla 79194 del INE</a> y <a href="${F.metodologia}">metodología de los Indicadores de Calidad de Vida</a>.</p>`;
   }
+  // Ejemplo con datos reales de cómo se lee el margen de error: satisfacción, último año, la comunidad más baja de las que
+  // quedan por debajo de España y, si la hay, una que no se distingue.
+  function ejemploEncuesta() {
+    const ind = IND.satisfaccion;
+    if (!ind?.margen) return "";
+    const a = ind.fechas.length - 1, esp = ind.espana[a];
+    const conDato = IDS.filter((id) => ind.serie[id]?.[a] != null && ind.margen[id]?.[a] != null);
+    const abajo = conDato.filter((id) => claseOpinion(ind, id, a) === -1).sort((x, y) => ind.serie[x][a] - ind.serie[y][a])[0];
+    const igual = conDato.filter((id) => claseOpinion(ind, id, a) === 0).sort((x, y) => ind.margen[y][a] - ind.margen[x][a])[0];
+    if (!abajo) return "";
+    const f = (id) => `${fmt(ind.serie[id][a], ind.unidad)} (${intervalo(ind, id, a)})`;
+    return `Por ejemplo, en satisfacción (${ind.fechas[a]}) ${NOMBRE[abajo]} tiene ${f(abajo)}: todo su margen queda por debajo de España (${fmt(esp, ind.unidad)}), así que decimos que está por debajo.${igual ? ` ${NOMBRE[igual]} tiene ${f(igual)}: su margen incluye la cifra de España, así que «no se distingue».` : ""} `;
+  }
   function notasOpinion(ind) {
     if (ind && esECV(ind)) return notasECV();
     const unAnio = ind && ind.fechas.length === 1;
-    return `<p><b>Es una encuesta.</b> Cada cifra tiene un margen de error (intervalo de confianza al 95 %). Por eso no ordenamos a las comunidades del 1 al 17: el color dice si están por encima, por debajo o no se distinguen de la media de España. El margen lo calculamos con los microdatos del CIS (con el tamaño de muestra efectivo de Kish); es una aproximación, como el error que da el propio CIS. Al comparar 17 comunidades, alguna puede salir distinta solo por azar.</p>
+    return `<p><b>Es una encuesta.</b> Cada cifra tiene un margen de error (intervalo de confianza al 95 %). Por eso no ordenamos a las comunidades del 1 al 17: el color dice si están por encima, por debajo o no se distinguen de la media de España. ${ejemploEncuesta()}El margen lo calculamos con los microdatos del CIS, teniendo en cuenta que la encuesta pondera las respuestas (lo que los estadísticos llaman «tamaño de muestra efectivo de Kish»); es una aproximación, como el error que da el propio CIS. Al comparar 17 comunidades, alguna puede salir distinta solo por azar.</p>
       ${ind && ind.id === "valoracion_urgencias" ? `<p><b>Urgencias, 2024.</b> La pregunta cambió de redacción: de «servicio de urgencias de la sanidad pública» a «servicio de urgencias (atención primaria/hospitalaria) de la sanidad pública». El Ministerio da la serie como continua; tenlo en cuenta al comparar 2024 y 2025 con los años anteriores.</p>` : ""}
       <p><b>Valoración de la hospitalización: no la mostramos.</b> Solo contestan quienes estuvieron ingresados en el último año, así que hay muy pocas entrevistas por comunidad: el margen de error llega a más de 30 puntos y, donde todos responden «buena», el cálculo da un margen nulo que no es real.</p>
       <p><b>Cambio de método en ${DATA.barometro.primerAnioMetodo}.</b> La encuesta pasó de entrevista en persona a telefónica, y en 2020 y 2021 no se hizo. Solo comparamos años del mismo método; la serie anterior se ve aparte en la evolución.</p>
@@ -1684,7 +1697,7 @@ export function iniciar(DATA: DatosApp): void {
   function contextoRetribuciones() {
     return `<p><b>Productividad y actividad adicional.</b> Los pagos por objetivos dependen de la evaluación. Los programas para reducir demoras pagan por actividad autorizada. En Asturias, un especialista cobra 355,09 € por un módulo de cuatro horas de consultas externas y 473,45 € por uno de demora quirúrgica. Para estimar el ingreso anual habría que conocer los módulos realizados. <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2003-23101#a43">Estatuto Marco</a> · <a href="https://www.asturias.es/bopa/2026/07/10/2026-05964.pdf#page=15">Programas de Asturias</a>.</p>
       <p><b>Difícil cobertura.</b> Depende de la plaza y puede estar ligada al turno o a la ubicación. Andalucía tiene un programa para hospitales remotos. <a href="https://www.sspa.juntadeandalucia.es/servicioandaluzdesalud/sites/default/files/sincfiles/wsas-media-sas_normativa_mediafile/2026/resolucion_0021_2026_programas_de_accesibilidad_hospitales_remotosf.pdf">Programa de Andalucía</a>.</p>
-      <p><b>Del bruto al neto.</b> Para estimar el neto hacen falta las cotizaciones y el IRPF. Con las reglas de 2025, para una persona de 40 años sin familiares a cargo ni discapacidad, con 60.000 € de base liquidable general, la parte autonómica antes de deducciones sería de 7.694,10 € en Madrid y 8.359,95 € en Andalucía. La base liquidable se obtiene tras aplicar las reducciones que correspondan a la base imponible. <a href="https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico.html">Escalas autonómicas del IRPF 2025</a> · <a href="https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-ayuda-presentacion/irpf-2025/8-cumplimentacion-irpf/8_3-adecuacion-impuesto-circunstancias-personales-familiares/8_3_2-minimo-contribuyente.html">Mínimos del contribuyente</a>.</p>
+      <p><b>Del bruto al neto.</b> Para estimar el neto hacen falta las cotizaciones y el IRPF. Con las reglas de 2025, para una persona de 40 años sin familiares a cargo ni discapacidad, con 60.000 € de base liquidable general, la cuota íntegra autonómica (la parte del impuesto que corresponde a la comunidad, calculada con su escala, antes de deducciones) sería de 7.694,10 € en Madrid y 8.359,95 € en Andalucía. La base liquidable se obtiene tras aplicar las reducciones que correspondan a la base imponible. <a href="https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c15-calculo-impuesto-determinacion-cuotas-integras/gravamen-base-liquidable-general/gravamen-autonomico.html">Escalas autonómicas del IRPF 2025</a> · <a href="https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-ayuda-presentacion/irpf-2025/8-cumplimentacion-irpf/8_3-adecuacion-impuesto-circunstancias-personales-familiares/8_3_2-minimo-contribuyente.html">Mínimos del contribuyente</a>.</p>
       <p><b>Poder adquisitivo.</b> Para valorar el coste de vida conviene comparar precios del municipio donde se viviría, en especial la vivienda, junto con el resto de gastos. El Ministerio publica datos de alquiler por municipio. <a href="https://publicaciones.transportes.gob.es/serpavi-2026-sistema-estatal-de-referencia-del-precio-del-alquiler-de-vivienda">Estadística oficial de alquiler</a>.</p>`;
   }
 
@@ -1838,9 +1851,9 @@ export function iniciar(DATA: DatosApp): void {
     const edades = cupo.edades.map(({ tramo, personas }, i) => `${nf(0).format(escenario?.personasPorTramo?.[i] ?? personas)} de ${esc(tramo)}`);
     return `<p>Usamos las tablas de cada servicio para estimar el sueldo del mismo perfil. El fijo incluye la antigüedad y las pagas extra. El cálculo excluye guardias, atención continuada, carrera profesional, jefaturas y objetivos.</p>
       <p><b>Pacientes asignados.</b> El grupo simulado incluye ${new Intl.ListFormat("es").format(edades)}. Se cuentan ${nf(0).format(cupo.pensionistas)} titulares pensionistas entre los mayores de 65 para los servicios que usan ese criterio. Usamos la modalidad exclusiva cuando hay un régimen diferenciado.</p>
-      <p><b>Dispersión.</b> El perfil base usa el grado más bajo donde hay tramos. El escenario G4 cambia la tarifa por paciente para los servicios con ese grado y deja fuera la compensación por desplazamientos, los incentivos de difícil cobertura y el trabajo en otros centros.</p>
+      <p><b>Dispersión.</b> Algunas comunidades pagan más por paciente cuando la población está dispersa, en varios grados. El perfil base usa el grado más bajo donde hay tramos. El escenario «G4» (grado 4) cambia la tarifa por paciente para los servicios con ese grado y deja fuera la compensación por desplazamientos, los incentivos de difícil cobertura y el trabajo en otros centros.</p>
       <p><b>Turno y centro de salud.</b> En Madrid, el turno fijo de tarde tiene un complemento de 533,19 € al mes. La rotación de al menos tres tardes por semana tiene uno de 319,92 € al mes. La simulación usa el puesto ordinario sin esos complementos. <a href="https://www.comunidad.madrid/hospital/atencionprimaria/profesionales/medidas-economicas-materia-recursos-humanos-contempladas-plan-integral-mejora">Reglas de Madrid</a>.</p>
-      <p><b>Navarra.</b> El fijo del perfil de referencia del II Ensanche de Pamplona es de ${fmt(navarra.fijo, "eur_anual")} al año antes de sumar el cupo y la dispersión. El total queda pendiente de conocer los coeficientes de ajuste aplicables. <a href="${esc(navarra.fuente)}">Plantilla</a> · <a href="${esc(navarra.norma)}">Reglas del cupo</a>.</p>`;
+      <p><b>Navarra.</b> El fijo del perfil de referencia (el centro de salud II Ensanche, en Pamplona) es de ${fmt(navarra.fijo, "eur_anual")} al año antes de sumar el cupo y la dispersión. El total queda pendiente de conocer los coeficientes de ajuste aplicables. <a href="${esc(navarra.fuente)}">Plantilla</a> · <a href="${esc(navarra.norma)}">Reglas del cupo</a>.</p>`;
   }
 
   function renderMedicinaFamilia(ind) {
@@ -2833,6 +2846,20 @@ export function iniciar(DATA: DatosApp): void {
     // Primer párrafo de unas notas (el aviso principal, que queda a la vista) y el resto (plegado).
     const partir = (h) => { const i = h.indexOf("</p>") + 4; return i > 3 ? [h.slice(0, i), h.slice(i)] : ["", h]; };
     const subida = nf(0).format((IPC[ULT] / IPC[ANIOS[0]] - 1) * 100);
+    // Ejemplo del ajuste por edad con el último año: la comunidad que más sube y la que más baja al ajustar.
+    const ejemploEdad = () => {
+      if (!EDAD || !periodos(EDAD).includes(ULT)) return "";
+      const vo = valores(IND.gasto_hab, ULT), ve = valores(EDAD, ULT);
+      const ids = IDS.filter((id) => vo[id] != null && ve[id] != null).sort((x, y) => (ve[y] - vo[y]) - (ve[x] - vo[x]));
+      if (ids.length < 2) return "";
+      const [sube, baja] = [ids[0], ids.at(-1)];
+      const f = (id) => `${esc(NOMBRE[id])} pasa de ${fmt(vo[id], "eur_hab")} a ${fmt(ve[id], "eur_hab")}`;
+      return ` Por ejemplo, en ${ULT} ${f(sube)} por habitante (según este cálculo, por la edad de su población necesita menos gasto que la media) y ${f(baja)} (necesita más).`;
+    };
+    const ejemploAviso = () => {
+      const a = AVISOS.filter((x) => x.indicador === "gasto_hab" && x.unidad === "%").sort((x, y) => Math.abs(y.cambio - y.mediana) - Math.abs(x.cambio - x.mediana))[0];
+      return a ? ` Por ejemplo, ${esc(NOMBRE[a.ccaa])} en ${a.anio}: su gasto por habitante (en euros de cada año) cambió un ${firmado(a.cambio, 0)} %, cuando la comunidad típica (la mediana) cambió un ${firmado(a.mediana, 0)} %.` : "";
+    };
     const CRIT_TXT = "10 puntos de crecimiento en los datos en euros, o 3 puntos en los porcentajes";
     const MET_EGSP = "https://www.sanidad.gob.es/estadEstudios/estadisticas/inforRecopilaciones/gastoSanitario2005/tablasEstEGSP/Metodologia_general.pdf";
     const INV_IGAE = "https://www.igae.pap.hacienda.gob.es/sitios/igae/es-ES/Contabilidad/ContabilidadNacional/InformacionGeneral/Documents/Entidades_incluidas_en_el_sector_de_las_Administraciones_P%C3%BAblicas.pdf";
@@ -2866,13 +2893,13 @@ export function iniciar(DATA: DatosApp): void {
 
       ${tema("gasto", "Gasto sanitario público", `
         ${meta("Ministerio de Sanidad · Estadística de Gasto Sanitario Público (EGSP)", `${ANIOS[0]}-${ULT}`, DATA.prov.length ? `${DATA.prov.join(" y ")}: provisionales` : "")}
-        <p>Fuente: Ministerio de Sanidad, Estadística de Gasto Sanitario Público (EGSP), de ${ANIOS[0]} a ${ULT}. Es <b>gasto real liquidado</b>, es decir, lo que de verdad se gastó, no lo que se presupuestó. Por eso puede no coincidir con noticias que usan los presupuestos iniciales.</p>
+        <p>Es <b>gasto real liquidado</b>, es decir, lo que de verdad se gastó, no lo que se presupuestó. Por eso puede no coincidir con noticias que usan los presupuestos iniciales.</p>
         <p>Es el gasto <b>consolidado</b> de cada comunidad (sin contar dos veces el dinero que se pasan entre administraciones). Los datos de ${DATA.prov.join(" y ")} son <b>provisionales</b> y pueden cambiar en la próxima edición.</p>
         ${defs("gasto", "gasto")}`)}
 
       ${tema("espera", "Listas de espera", `
         ${meta("Ministerio de Sanidad · SISLE-SNS", `cortes de ${CORTES[0].fecha} a ${DATA.corteListas}`)}
-        <p>Fuente: Ministerio de Sanidad, Sistema de Información sobre Listas de Espera del SNS (SISLE-SNS), cortes de ${CORTES[0].fecha} a ${DATA.corteListas}. Cada corte es una foto de un día concreto: cuántas personas esperan y cuánto llevan esperando, no cuánto tardaron las que ya fueron atendidas.</p>
+        <p>Cada corte es una foto de un día concreto: cuántas personas esperan y cuánto llevan esperando, no cuánto tardaron las que ya fueron atendidas.</p>
         ${plegable("m-espera-como", "Qué pacientes se cuentan y quién responde de las cifras", `
           <p><b>Qué pacientes se cuentan.</b> Solo la <b>espera estructural</b>: personas que podrían operarse (o ser vistas en consulta) y cuya espera se debe a la organización y los recursos del servicio de salud. No entran quienes esperan por motivos clínicos, quienes han pedido aplazar la operación ni quienes rechazaron operarse en otro centro (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-2003-11266">Real Decreto 605/2003, anexo II</a>). La tasa por 1.000 habitantes usa la población con tarjeta sanitaria, no el padrón. En consultas, el porcentaje de más de 60 días se calcula sobre quienes ya tienen fecha de cita: cuenta los días entre la indicación y la fecha asignada.</p>
           <p><b>Quién responde de las cifras.</b> Las aporta cada comunidad. El Ministerio las reúne y advierte que su fidelidad y el cumplimiento de los criterios de cómputo corresponden a cada administración. Al comparar comunidades, conviene tenerlo presente: cada una registra sus propios datos.</p>
@@ -2884,7 +2911,7 @@ export function iniciar(DATA: DatosApp): void {
 
       ${tema("opinion", "Lo que opina la gente", `
         ${meta("Barómetro Sanitario (Sanidad y CIS)", "Encuesta de Condiciones de Vida (INE)")}
-        <p>Fuente: Barómetro Sanitario, encuesta anual del Ministerio de Sanidad y el Centro de Investigaciones Sociológicas (CIS) a la población de 18 y más años: entre unas 7.200 y 7.800 entrevistas al año (de 2022 a 2025), en tres oleadas.</p>
+        <p>El Barómetro Sanitario es una encuesta anual del Ministerio de Sanidad y el Centro de Investigaciones Sociológicas (CIS) a la población de 18 y más años: entre unas 7.200 y 7.800 entrevistas al año (de 2022 a 2025), en tres oleadas.</p>
         ${opinionClave}
         <p><b>Los días de espera son de atención primaria.</b> No tienen que ver con las listas de espera de la web, que son de operaciones y consultas con el especialista (registro SISLE-SNS). Aquí se pregunta a la gente por su última visita al médico de familia.</p>
         ${defs("opinion", "opinion", (i) => !esECV(i), "Barómetro: qué mide cada dato")}
@@ -2930,12 +2957,12 @@ export function iniciar(DATA: DatosApp): void {
 
       ${tema("inflacion", "Descontar la inflación", `
         ${meta("INE · IPC general nacional, media anual", `+${subida} % de ${ANIOS[0]} a ${ULT}`)}
-        <p>Un euro de ${ANIOS[0]} no compra lo mismo que uno de ${ULT}: los precios han subido un ${subida} % (IPC general nacional del INE, media anual). Con «Descontando la inflación», cada año se expresa en euros de ${ULT}, así que el crecimiento que ves es real. Solo afecta a los datos en euros; los porcentajes no cambian, porque suben a la vez el gasto y aquello con lo que se compara.</p>
+        <p>Un euro de ${ANIOS[0]} no compra lo mismo que uno de ${ULT}: los precios han subido un ${subida} % (IPC general nacional del INE, media anual). Por ejemplo, 1.000 € de ${ANIOS[0]} equivalen a unos ${nf(0).format(Math.round(1000 * IPC[ULT] / IPC[ANIOS[0]] / 10) * 10)} € de ${ULT}. Con «Descontando la inflación», cada año se expresa en euros de ${ULT}, así que el crecimiento que ves es real. Solo afecta a los datos en euros; los porcentajes no cambian, porque suben a la vez el gasto y aquello con lo que se compara.</p>
         <p>Usamos el IPC nacional para todas las comunidades, como es habitual al comparar gasto público entre regiones. El IPC de cada comunidad mide cómo cambian los precios de la cesta de los hogares, no los costes sanitarios, y no permite comparar niveles de precios entre comunidades.</p>`)}
 
       ${EDAD ? tema("edad", "Gasto ajustado por edad", `
         ${meta("Cálculo nuestro con datos oficiales", `desde ${EDAD.anios[0]}`)}
-        <p>Las comunidades con más población mayor necesitan gastar más por habitante: una persona de 80 años necesita más atención que una de 30. En «Gasto por habitante» puedes elegir «Ajustado por edad» para ver el gasto corrigiendo ese efecto. Por defecto se muestra el dato oficial, sin ajustar.</p>
+        <p>Las comunidades con más población mayor necesitan gastar más por habitante: una persona de 80 años necesita más atención que una de 30. En «Gasto por habitante» puedes elegir «Ajustado por edad» para ver el gasto corrigiendo ese efecto. Por defecto se muestra el dato oficial, sin ajustar.${ejemploEdad()}</p>
         ${plegable("m-edad-como", "Cómo se calcula", `
           <p><b>Cómo se calcula.</b> Gasto de la comunidad ÷ su <b>población protegida equivalente</b>, reescalado para que el conjunto de las 17 no cambie. En la práctica, el gasto por habitante se divide entre un «factor de edad»: mayor que 1 si la comunidad necesita más gasto por su población que la media de las 17, menor que 1 si necesita menos.</p>
           <p><b>Qué es la población protegida equivalente.</b> Es la población con tarjeta sanitaria de cada servicio de salud, ponderada por edad con los pesos del artículo 9 de la <a href="${URL_LEY}">Ley 22/2009</a> (${tramosEdad()}). Es la variable con la que el sistema de financiación autonómica reparte el dinero de la sanidad. El Ministerio de Sanidad la certifica cada año y Hacienda la publica en los anexos de la <a href="${URL_LIQ}">liquidación del sistema de financiación</a>. De 2009 a 2020 esos certificados son documentos escaneados: hemos transcrito sus cifras y comprobado que la suma de las comunidades da el total y que coinciden con los cuadros de la liquidación.</p>
@@ -2984,7 +3011,7 @@ export function iniciar(DATA: DatosApp): void {
         <ul class="m-puntos">
           <li><b>Que se han leído bien.</b> Al extraer el Excel comprobamos que los porcentajes cuadran con los importes y que la población implícita (gasto total entre gasto por habitante) cambia con suavidad cada año. Al extraer el PDF de listas de espera comprobamos que los totales cuadran con la suma de especialidades y que pacientes y tasas son coherentes.</li>
           <li><b>Que son coherentes.</b> Las series de gasto cubren las 17 comunidades en todos los años. Los porcentajes están entre 0 y 100 y la farmacia nunca supera al gasto total. En las listas de espera, los informes pueden dejar huecos por comunidad, especialidad o proceso.</li>
-          <li><b>Variaciones inusuales.</b> Para cada dato y año comparamos el cambio de cada comunidad con el de las demás. Si se aleja mucho de lo normal ese año (más de 4 veces la dispersión típica y más de ${CRIT_TXT}), lo señalamos. Si el Ministerio tiene una nota para ese año, mostramos la nota; si no, avisamos de que la cifra es la oficial pero no tiene explicación publicada.</li>
+          <li><b>Variaciones inusuales.</b> Para cada dato y año comparamos el cambio de cada comunidad con el de las demás. Si se aleja mucho de lo normal ese año (más de 4 veces lo que suelen separarse las comunidades entre sí y, además, más de ${CRIT_TXT}), lo señalamos.${ejemploAviso()} Si el Ministerio tiene una nota para ese año, mostramos la nota; si no, avisamos de que la cifra es la oficial pero no tiene explicación publicada.</li>
         </ul>
         ${plegable("m-calidad-tabla", `Variaciones inusuales que el Ministerio no explica (${AVISOS.length})`, `<p>No significan que el dato esté mal: puede deberse a cambios contables, a pagos extraordinarios o a otras causas que la estadística no detalla.</p>
           <div class="tabla-wrap"><table class="tabla"><thead><tr><th>Comunidad</th><th>Dato</th><th>Año</th><th>Cambio</th><th>Mediana del año</th></tr></thead><tbody>
@@ -3069,7 +3096,7 @@ export function iniciar(DATA: DatosApp): void {
     pararPlay(); if ($("#ajustes").open) $("#ajustes").close(); render(); window.scrollTo(0, 0);
   }
   // Fechas de los textos fijos, sacadas de los datos (así no se quedan viejas al actualizar).
-  $("#p-intro").textContent = `Datos oficiales del Ministerio de Sanidad: gasto de ${ANIOS[0]} a ${ULT}, listas de espera de ${periodo(IND.q_dias, 0)} a ${periodo(IND.q_dias, ULT_CORTE)}, el Barómetro Sanitario (encuesta, con el CIS) de ${DATA.barometro.primerAnioMetodo} a ${Math.max(...DATA.inds.filter((i) => i.grupo === "opinion").map((i) => i.fechas.at(-1)))}, profesionales de atención primaria de ${primero(IND.ap_pob_medico)} a ${ultimo(IND.ap_pob_medico)} y actividad y recursos de los hospitales de ${primero(IND.hosp_camas_sns)} a ${ultimo(IND.hosp_camas_sns)}. Del INE, esperanza de vida y mortalidad infantil de ${primero(IND.res_esperanza)} a ${ultimo(IND.res_esperanza)}.`;
+  $("#p-intro").textContent = `Datos oficiales del Ministerio de Sanidad, el INE, el CIS y los servicios de salud de cada comunidad: gasto sanitario (${ANIOS[0]}–${ULT}), listas de espera (${periodo(IND.q_dias, 0)} – ${periodo(IND.q_dias, ULT_CORTE)}), lo que opina la gente, atención primaria, hospitales, sueldos, prevención y resultados en salud. Cada dato, con su fuente y su fecha.`;
   $("#p-intro-movil").textContent = $("#p-intro").textContent;
   $("#f-ver").textContent = `Ver las ${document.querySelectorAll(".pie-fuentes li").length} fuentes`;
   $("#f-gasto").textContent = `gasto real ${ANIOS[0]}-${ULT}` + (DATA.prov.length ? `; ${DATA.prov.join(" y ")} provisionales` : "");
