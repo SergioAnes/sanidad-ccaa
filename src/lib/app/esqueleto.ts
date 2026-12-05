@@ -96,49 +96,52 @@ export const ESQUELETO = `<div class="wrap">
     </div>
     <div id="c-ciudad-datos" hidden></div>
     <div id="c-comunidad-datos">
-    <div class="bloque">
+    <nav class="saltos" id="c-saltos" aria-label="Apartados de la ficha">
+      <button type="button" data-salto="gasto">Gasto</button><button type="button" data-salto="contexto">Contexto</button><button type="button" data-salto="espera">Listas de espera</button><button type="button" data-salto="opinion">Opinión</button><button type="button" data-salto="primaria">Atención primaria</button><button type="button" data-salto="hospitales">Hospitales</button><button type="button" data-salto="resultados">Resultados</button><button type="button" data-salto="prevencion">Prevención</button>
+    </nav>
+    <div class="bloque" id="ficha-gasto">
       <h2>Gasto sanitario público</h2>
       <p class="sub" id="c-gasto-sub"></p>
       <div class="filas" id="c-gasto"></div>
       <div class="notas-min" id="c-notas"></div>
     </div>
-    <div class="bloque">
+    <div class="bloque" id="ficha-contexto">
       <h2>Contexto</h2>
       <p class="sub" id="c-contexto-sub"></p>
       <div class="contexto" id="c-contexto"></div>
       <div class="notas-min" id="c-contexto-notas"></div>
     </div>
-    <div class="bloque">
+    <div class="bloque" id="ficha-espera">
       <h2>Listas de espera</h2>
       <p class="sub" id="c-espera-sub"></p>
       <div class="filas" id="c-espera"></div>
       <p class="extra" id="c-extra"></p>
     </div>
-    <div class="bloque">
+    <div class="bloque" id="ficha-opinion">
       <h2>Lo que opina la gente</h2>
       <p class="sub" id="c-opinion-sub"></p>
       <div class="contexto" id="c-opinion"></div>
       <div class="notas-min" id="c-opinion-notas"></div>
     </div>
-    <div class="bloque">
+    <div class="bloque" id="ficha-primaria">
       <h2>Atención primaria</h2>
       <p class="sub" id="c-primaria-sub"></p>
       <div class="filas" id="c-primaria"></div>
       <div class="notas-min" id="c-primaria-notas"></div>
     </div>
-    <div class="bloque">
+    <div class="bloque" id="ficha-hospitales">
       <h2>Hospitales</h2>
       <p class="sub" id="c-hospitales-sub"></p>
       <div class="filas" id="c-hospitales"></div>
       <div class="notas-min" id="c-hospitales-notas"></div>
     </div>
-    <div class="bloque">
+    <div class="bloque" id="ficha-resultados">
       <h2>Resultados en salud</h2>
       <p class="sub" id="c-resultados-sub"></p>
       <div class="filas" id="c-resultados"></div>
       <div class="notas-min" id="c-resultados-notas"></div>
     </div>
-    <div class="bloque">
+    <div class="bloque" id="ficha-prevencion">
       <h2>Prevención</h2>
       <p class="sub">Último dato de cada fuente. España se muestra para el mismo año.</p>
       <div class="contexto" id="c-prevencion"></div>
